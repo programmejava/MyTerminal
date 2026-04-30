@@ -25,7 +25,24 @@
 #include "../ui/multi_exec_bar.h"
 #include "../ui/sftp_panel.h"
 #include "../ui/dialogs/tunnel_dialog.h"
-#include "../terminal/ssh_terminal.h"
+
+/* 辅助函数：显示单按钮提示框 */
+static void
+show_info_dialog(GtkWidget *parent, const char *heading, const char *body)
+{
+    AdwDialog *dlg = adw_alert_dialog_new(heading, body);
+    adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dlg), "ok", "确定");
+    adw_dialog_present(dlg, parent);
+}
+
+static void
+show_error_dialog(GtkWidget *parent, const char *heading, const char *body)
+{
+    AdwDialog *dlg = adw_alert_dialog_new(heading, body);
+    adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dlg), "ok", "确定");
+    adw_alert_dialog_set_default_response(ADW_ALERT_DIALOG(dlg), "ok");
+    adw_dialog_present(dlg, parent);
+}
 
 struct _MyTerminalWindow {
     AdwApplicationWindow parent_instance;
@@ -45,6 +62,9 @@ struct _MyTerminalWindow {
     
     /* 菜单 */
     GMenuModel *menubar_model;
+
+    /* 状态栏字节计数定时器 */
+    guint stats_timer_id;
 };
 
 G_DEFINE_TYPE(MyTerminalWindow, my_terminal_window, ADW_TYPE_APPLICATION_WINDOW)
@@ -188,40 +208,37 @@ send_data_adapter(const guint8 *data, gsize len, gpointer user_data)
 
 /* 文件选择回调 */
 static void
-on_send_file_response(GtkNativeDialog *dialog, int response, gpointer user_data)
+on_send_file_open_cb(GObject *source, GAsyncResult *result, gpointer user_data)
 {
-    GtkFileChooser *chooser = GTK_FILE_CHOOSER(dialog);
+    GtkFileDialog *dialog = GTK_FILE_DIALOG(source);
     TerminalTab *tab = TERMINAL_TAB(user_data);
     GError *error = NULL;
     
-    if (response == GTK_RESPONSE_ACCEPT) {
-        GFile *file = gtk_file_chooser_get_file(chooser);
-        char *filepath = g_file_get_path(file);
-        
-        g_message("开始发送文件 (ZMODEM): %s", filepath);
-        
-        FileTransferState *state = file_transfer_start_send_zmodem(filepath, send_data_adapter, tab, &error);
-        if (!state) {
-            GtkWidget *msg = gtk_message_dialog_new(NULL, GTK_DIALOG_MODAL,
-                GTK_MESSAGE_ERROR, GTK_BUTTONS_OK, "发送失败: %s", error->message);
-            g_signal_connect(msg, "response", G_CALLBACK(gtk_window_destroy), NULL);
-            gtk_widget_show(msg);
-            g_clear_error(&error); 
-        } else {
-            /* 将状态绑定到 Tab，以便处理回传数据 */
-            terminal_tab_set_file_transfer_state(tab, state);
-            
-            GtkWidget *msg = gtk_message_dialog_new(NULL, GTK_DIALOG_MODAL,
-                GTK_MESSAGE_INFO, GTK_BUTTONS_OK, "ZMODEM 发送已启动，请等待传输完成...");
-            g_signal_connect(msg, "response", G_CALLBACK(gtk_window_destroy), NULL);
-            gtk_widget_show(msg);
-        }
-        
-        g_free(filepath);
-        g_object_unref(file);
+    GFile *file = gtk_file_dialog_open_finish(dialog, result, &error);
+    if (!file) {
+        if (!g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED))
+            g_warning("文件选择错误: %s", error ? error->message : "未知");
+        g_clear_error(&error);
+        return;
     }
     
-    g_object_unref(dialog);
+    char *filepath = g_file_get_path(file);
+    g_object_unref(file);
+    
+    g_message("开始发送文件 (ZMODEM): %s", filepath);
+    
+    FileTransferState *state = file_transfer_start_send_zmodem(filepath, send_data_adapter, tab, &error);
+    if (!state) {
+        char *body = g_strdup_printf("发送失败: %s", error ? error->message : "未知错误");
+        show_error_dialog(GTK_WIDGET(tab), "错误", body);
+        g_free(body);
+        g_clear_error(&error);
+    } else {
+        terminal_tab_set_file_transfer_state(tab, state);
+        show_info_dialog(GTK_WIDGET(tab), "提示", "ZMODEM 发送已启动，请等待传输完成...");
+    }
+    
+    g_free(filepath);
 }
 
 /* 动作回调 - 发送文件 */
@@ -234,19 +251,16 @@ send_file_activated(GSimpleAction *action G_GNUC_UNUSED,
     GtkWidget *tab = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
     
     if (!tab || !TERMINAL_IS_TAB(tab)) {
-        GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(self), GTK_DIALOG_MODAL,
-            GTK_MESSAGE_WARNING, GTK_BUTTONS_OK, "请先选择一个终端Tab");
-        g_signal_connect(dlg, "response", G_CALLBACK(gtk_window_destroy), NULL);
-        gtk_widget_show(dlg);
+        show_info_dialog(GTK_WIDGET(self), "提示", "请先选择一个终端Tab");
         return;
     }
     
-    /* 创建文件选择器 */
-    GtkFileChooserNative *chooser = gtk_file_chooser_native_new("选择要发送的文件",
-        GTK_WINDOW(self), GTK_FILE_CHOOSER_ACTION_OPEN, "打开", "取消");
-        
-    g_signal_connect(chooser, "response", G_CALLBACK(on_send_file_response), tab); /* 将当前Tab传给回调 */
-    gtk_native_dialog_show(GTK_NATIVE_DIALOG(chooser));
+    /* 使用 GtkFileDialog (GTK 4.10+) */
+    GtkFileDialog *chooser = gtk_file_dialog_new();
+    gtk_file_dialog_set_title(chooser, "选择要发送的文件");
+    gtk_file_dialog_set_modal(chooser, TRUE);
+    gtk_file_dialog_open(chooser, GTK_WINDOW(self), NULL, on_send_file_open_cb, tab);
+    g_object_unref(chooser);
 }
 
 /* 动作回调 - 水平分屏 */
@@ -272,20 +286,13 @@ split_horizontal_activated(GSimpleAction *action G_GNUC_UNUSED,
         
         /* 如果是SSH终端，提示用户 */
         if (SSH_IS_TERMINAL(current_tab)) {
-            GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(self), 
-                GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
+            show_info_dialog(GTK_WIDGET(self), "提示",
                 "分屏功能暂不支持SSH终端。\n请使用 文件→连接SSH 创建新标签页");
-            g_signal_connect(dlg, "response", G_CALLBACK(gtk_window_destroy), NULL);
-            gtk_window_present(GTK_WINDOW(dlg));
             return;
         }
         
-        /* 提示用户 - 当前版本分屏需要开新标签页 */
-        GtkWidget *info = gtk_message_dialog_new(GTK_WINDOW(self),
-            GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
-            "水平分屏: 请使用新标签页并排窗口显示。\n\n提示: 您可以拖动标签页到独立窗口实现分屏效果");
-        g_signal_connect(info, "response", G_CALLBACK(gtk_window_destroy), NULL);
-        gtk_window_present(GTK_WINDOW(info));
+        show_info_dialog(GTK_WIDGET(self), "提示",
+            "水平分屏: 请使用新标签页并排窗口显示。\n提示: 您可以拖动标签页到独立窗口实现分屏效果");
         return;
     }
     
@@ -312,20 +319,13 @@ split_vertical_activated(GSimpleAction *action G_GNUC_UNUSED,
     if (!parent || !GTK_IS_PANED(parent)) {
         /* 如果是SSH终端，提示用户 */
         if (SSH_IS_TERMINAL(current_tab)) {
-            GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(self), 
-                GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
+            show_info_dialog(GTK_WIDGET(self), "提示",
                 "分屏功能暂不支持SSH终端。\n请使用 文件→连接SSH 创建新标签页");
-            g_signal_connect(dlg, "response", G_CALLBACK(gtk_window_destroy), NULL);
-            gtk_window_present(GTK_WINDOW(dlg));
             return;
         }
         
-        /* 提示用户 */
-        GtkWidget *info = gtk_message_dialog_new(GTK_WINDOW(self),
-            GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
-            "垂直分屏: 请使用新标签页上下窗口显示。\n\n提示: 您可以拖动标签页到独立窗口实现分屏效果");
-        g_signal_connect(info, "response", G_CALLBACK(gtk_window_destroy), NULL);
-        gtk_window_present(GTK_WINDOW(info));
+        show_info_dialog(GTK_WIDGET(self), "提示",
+            "垂直分屏: 请使用新标签页上下窗口显示。\n提示: 您可以拖动标签页到独立窗口实现分屏效果");
         return;
     }
     
@@ -382,12 +382,7 @@ toggle_sftp_activated(GSimpleAction *action G_GNUC_UNUSED,
     /* 获取当前SSH终端的session */
     GtkWidget *current_page = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
     if (!current_page || !SSH_IS_TERMINAL(current_page)) {
-        /* 显示提示：需要先连接SSH */
-        GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(self), 
-            GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
-            "请先连接SSH服务器后再使用SFTP功能");
-        g_signal_connect(dlg, "response", G_CALLBACK(gtk_window_destroy), NULL);
-        gtk_window_present(GTK_WINDOW(dlg));
+        show_info_dialog(GTK_WIDGET(self), "提示", "请先连接SSH服务器后再使用SFTP功能");
         return;
     }
     
@@ -422,12 +417,9 @@ toggle_sftp_activated(GSimpleAction *action G_GNUC_UNUSED,
             g_warning("SFTP connect failed: %s", error ? error->message : "Unknown");
             
             /* 显示错误对话框 */
-            GtkWidget *err_dlg = gtk_message_dialog_new(GTK_WINDOW(self),
-                GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_OK,
-                "SFTP连接失败: %s", error ? error->message : "未知错误");
-            g_signal_connect(err_dlg, "response", G_CALLBACK(gtk_window_destroy), NULL);
-            gtk_window_present(GTK_WINDOW(err_dlg));
-            
+            char *err_body = g_strdup_printf("SFTP连接失败: %s", error ? error->message : "未知错误");
+            show_error_dialog(GTK_WIDGET(self), "错误", err_body);
+            g_free(err_body);
             g_clear_error(&error);
             return;
         }
@@ -447,12 +439,7 @@ ssh_tunnel_activated(GSimpleAction *action G_GNUC_UNUSED,
     /* 获取当前SSH终端的session */
     GtkWidget *current_page = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
     if (!current_page || !SSH_IS_TERMINAL(current_page)) {
-        /* 显示提示：需要先连接SSH */
-        GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(self), 
-            GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
-            "请先连接SSH服务器后再使用端口转发功能");
-        g_signal_connect(dlg, "response", G_CALLBACK(gtk_window_destroy), NULL);
-        gtk_window_present(GTK_WINDOW(dlg));
+        show_info_dialog(GTK_WIDGET(self), "提示", "请先连接SSH服务器后再使用端口转发功能");
         return;
     }
     
@@ -511,6 +498,8 @@ log_settings_activated(GSimpleAction *action G_GNUC_UNUSED,
     gtk_file_dialog_select_folder(dialog, GTK_WINDOW(self), NULL, log_settings_finish, self);
     g_object_unref(dialog);
 }
+
+static gboolean on_stats_timer(gpointer user_data);
 
 static void
 my_terminal_window_init(MyTerminalWindow *self)
@@ -622,13 +611,35 @@ my_terminal_window_init(MyTerminalWindow *self)
     /* 添加欢迎页面 */
     GtkWidget *welcome = welcome_page_new();
     tab_manager_add_tab(TAB_MANAGER(self->tab_manager), welcome, "欢迎", FALSE);
+
+    /* 状态栏字节计数定时器 (每 500ms 刷新一次) */
+    self->stats_timer_id = g_timeout_add(500, on_stats_timer, self);
+}
+
+static gboolean
+on_stats_timer(gpointer user_data)
+{
+    MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
+    GtkWidget *tab = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
+    if (tab && TERMINAL_IS_TAB(tab)) {
+        guint64 rx = terminal_tab_get_rx_bytes(TERMINAL_TAB(tab));
+        guint64 tx = terminal_tab_get_tx_bytes(TERMINAL_TAB(tab));
+        statusbar_set_rx_count(MY_TERMINAL_STATUSBAR(self->statusbar), rx);
+        statusbar_set_tx_count(MY_TERMINAL_STATUSBAR(self->statusbar), tx);
+    }
+    return G_SOURCE_CONTINUE;
 }
 
 static void
 my_terminal_window_dispose(GObject *object)
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(object);
-    
+
+    if (self->stats_timer_id) {
+        g_source_remove(self->stats_timer_id);
+        self->stats_timer_id = 0;
+    }
+
     g_clear_object(&self->menubar_model);
     
     G_OBJECT_CLASS(my_terminal_window_parent_class)->dispose(object);

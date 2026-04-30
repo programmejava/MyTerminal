@@ -6,6 +6,7 @@
 #include "forward_dialog.h"
 #include "../../app/window.h"
 #include "../../terminal/serial_terminal.h"
+#include <adwaita.h>
 #include <ifaddrs.h>
 #include <arpa/inet.h>
 
@@ -201,10 +202,9 @@ show_forward_dialog(GtkWindow *parent)
     
     /* 检查是否有可用串口 */
     if (data->serial_tabs->len == 0) {
-        GtkWidget *msg = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL,
-            GTK_MESSAGE_WARNING, GTK_BUTTONS_OK, "没有已连接的串口终端！\n请先打开串口连接。");
-        gtk_window_present(GTK_WINDOW(msg));
-        g_signal_connect(msg, "response", G_CALLBACK(gtk_window_destroy), NULL);
+        AdwDialog *msg = adw_alert_dialog_new("提示", "没有已连接的串口终端！\n请先打开串口连接。");
+        adw_alert_dialog_add_response(ADW_ALERT_DIALOG(msg), "ok", "确定");
+        adw_dialog_present(msg, GTK_WIDGET(parent));
         g_ptr_array_free(data->serial_tabs, TRUE);
         g_free(data);
         g_object_unref(serial_list);

@@ -9,12 +9,16 @@
 #include "../app/application.h"
 #include <json-glib/json-glib.h>
 
+#define RECONNECT_INTERVAL_MS 5000  /* SSH 自动重连间隔 5 秒 */
+
 struct _SSHTerminal {
     TerminalTab parent_instance;
     
     SSHConfig *config;
     SSHClient *client;
     guint read_source_id;
+    guint reconnect_source_id;  /* 自动重连定时器 */
+    gboolean auto_reconnect;    /* 是否启用自动重连 */
 };
 
 G_DEFINE_TYPE(SSHTerminal, ssh_terminal, TERMINAL_TAB_TYPE)
@@ -49,10 +53,16 @@ ssh_terminal_dispose(GObject *object)
 {
     SSHTerminal *self = SSH_TERMINAL(object);
     
+    self->auto_reconnect = FALSE;
+    
     /* 在 widget 从容器移除时立即停止定时器，防止回调访问已销毁的 widget */
     if (self->read_source_id > 0) {
         g_source_remove(self->read_source_id);
         self->read_source_id = 0;
+    }
+    if (self->reconnect_source_id > 0) {
+        g_source_remove(self->reconnect_source_id);
+        self->reconnect_source_id = 0;
     }
     
     /* 断开连接 */
@@ -69,6 +79,8 @@ ssh_terminal_init(SSHTerminal *self)
     self->config = NULL;
     self->client = ssh_client_new();
     self->read_source_id = 0;
+    self->reconnect_source_id = 0;
+    self->auto_reconnect = TRUE;
     
     /* 禁用本地回显，依赖SSH服务器远程回显 */
     terminal_tab_set_local_echo(TERMINAL_TAB(self), FALSE);
@@ -89,6 +101,32 @@ ssh_terminal_class_init(SSHTerminalClass *klass)
     tab_class->is_connected = ssh_terminal_is_connected;
 }
 
+static gboolean ssh_terminal_connect(TerminalTab *tab);
+
+static gboolean
+do_ssh_reconnect(gpointer user_data)
+{
+    SSHTerminal *self = SSH_TERMINAL(user_data);
+    self->reconnect_source_id = 0;
+    
+    if (!self->auto_reconnect) return G_SOURCE_REMOVE;
+    
+    terminal_tab_append_text(TERMINAL_TAB(self), "[自动重连] 正在尝试重新连接...\n");
+    
+    if (!ssh_terminal_connect(TERMINAL_TAB(self))) {
+        /* 连接失败，继续等待下一轮 */
+        if (self->auto_reconnect && self->reconnect_source_id == 0) {
+            char *msg = g_strdup_printf("[自动重连] 连接失败，%d 秒后重试...\n",
+                                        RECONNECT_INTERVAL_MS / 1000);
+            terminal_tab_append_text(TERMINAL_TAB(self), msg);
+            g_free(msg);
+            self->reconnect_source_id = g_timeout_add(RECONNECT_INTERVAL_MS, do_ssh_reconnect, self);
+        }
+    }
+    
+    return G_SOURCE_REMOVE;
+}
+
 static gboolean
 on_data_available(gpointer user_data)
 {
@@ -98,6 +136,13 @@ on_data_available(gpointer user_data)
         /* 如果连接断开，停止定时器 */
         self->read_source_id = 0;
         terminal_tab_append_text(TERMINAL_TAB(self), "\n连接已断开 (EOF)\n");
+        if (self->auto_reconnect && self->reconnect_source_id == 0) {
+            char *msg = g_strdup_printf("[自动重连] 将在 %d 秒后重试...\n",
+                                        RECONNECT_INTERVAL_MS / 1000);
+            terminal_tab_append_text(TERMINAL_TAB(self), msg);
+            g_free(msg);
+            self->reconnect_source_id = g_timeout_add(RECONNECT_INTERVAL_MS, do_ssh_reconnect, self);
+        }
         return G_SOURCE_REMOVE;
     }
     
@@ -297,6 +342,9 @@ ssh_terminal_connect(TerminalTab *tab)
     SSHTerminal *self = SSH_TERMINAL(tab);
     GError *error = NULL;
     
+    /* 主动连接时启用自动重连 */
+    self->auto_reconnect = TRUE;
+    
     terminal_tab_append_text(tab, "正在连接 SSH 服务器...\n");
     
     if (!ssh_client_connect(self->client, self->config, &error)) {
@@ -304,9 +352,10 @@ ssh_terminal_connect(TerminalTab *tab)
         terminal_tab_append_text(tab, err_msg);
         g_free(err_msg);
         
-        /* 如果是认证失败，弹出重试对话框 */
+        /* 如果是认证失败，弹出重试对话框，不自动重连 */
         if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED) ||
             (error && strstr(error->message, "Authentication"))) {
+             self->auto_reconnect = FALSE;
              show_password_retry_dialog(self);
         }
         
@@ -334,6 +383,14 @@ static void
 ssh_terminal_disconnect(TerminalTab *tab)
 {
     SSHTerminal *self = SSH_TERMINAL(tab);
+    
+    /* 手动断开时关闭自动重连 */
+    self->auto_reconnect = FALSE;
+    
+    if (self->reconnect_source_id > 0) {
+        g_source_remove(self->reconnect_source_id);
+        self->reconnect_source_id = 0;
+    }
     
     if (self->read_source_id > 0) {
         g_source_remove(self->read_source_id);

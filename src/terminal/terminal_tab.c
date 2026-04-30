@@ -64,6 +64,24 @@ typedef struct {
     
     gboolean local_echo;    /* 本地回显开关 */
     
+    /* 命令历史 */
+    GPtrArray *history;         /* 历史命令数组 */
+    int history_index;          /* 当前浏览位置，-1 表示最新 */
+    char *history_temp;         /* 保存正在输入的临时内容 */
+
+    /* 定时发送 */
+    guint timer_source_id;      /* 定时器 source id，0 表示未启动 */
+    GtkWidget *timer_spin;      /* 间隔输入控件 (ms) */
+    GtkWidget *timer_toggle;    /* 定时开关按钮 */
+
+    /* 编码 */
+    char *encoding;             /* 接收数据编码，默认 "UTF-8" */
+    GtkWidget *encoding_combo;  /* 编码选择下拉框 */
+
+    /* 收发字节统计 */
+    guint64 rx_bytes;
+    guint64 tx_bytes;
+    
     /* 文件传输状态 */
     gpointer ft_state;      /* Cast to FileTransferState* */
     
@@ -201,6 +219,18 @@ on_plotter_toggled(GtkToggleButton *button, gpointer user_data)
 }
 
 static void
+on_encoding_changed(TerminalTab *self)
+{
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    guint idx = gtk_drop_down_get_selected(GTK_DROP_DOWN(priv->encoding_combo));
+    const char *encodings[] = {"UTF-8", "GBK", "GB2312", "GB18030", "ISO-8859-1"};
+    if (idx < G_N_ELEMENTS(encodings)) {
+        g_free(priv->encoding);
+        priv->encoding = g_strdup(encodings[idx]);
+    }
+}
+
+static void
 on_log_toggled(GtkToggleButton *button, gpointer user_data)
 {
     TerminalTab *self = TERMINAL_TAB(user_data);
@@ -208,6 +238,46 @@ on_log_toggled(GtkToggleButton *button, gpointer user_data)
         start_auto_logging(self, TRUE);
     } else {
         stop_auto_logging(self);
+    }
+}
+
+static void on_send_clicked(GtkButton *button, gpointer user_data);
+
+/* 定时发送回调 */
+static gboolean
+on_timer_send(gpointer user_data)
+{
+    TerminalTab *self = TERMINAL_TAB(user_data);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    
+    /* 如果定时器已被禁用，停止 */
+    if (priv->timer_source_id == 0) return G_SOURCE_REMOVE;
+    
+    on_send_clicked(NULL, user_data);
+    return G_SOURCE_CONTINUE;
+}
+
+static void
+on_timer_toggle_clicked(GtkToggleButton *button, gpointer user_data)
+{
+    TerminalTab *self = TERMINAL_TAB(user_data);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    
+    if (gtk_toggle_button_get_active(button)) {
+        /* 启动定时器 */
+        int interval_ms = (int)gtk_spin_button_get_value(GTK_SPIN_BUTTON(priv->timer_spin));
+        if (interval_ms < 10) interval_ms = 10;
+        priv->timer_source_id = g_timeout_add(interval_ms, on_timer_send, self);
+        gtk_button_set_label(GTK_BUTTON(button), "停止");
+        gtk_widget_set_sensitive(priv->timer_spin, FALSE);
+    } else {
+        /* 停止定时器 */
+        if (priv->timer_source_id) {
+            g_source_remove(priv->timer_source_id);
+            priv->timer_source_id = 0;
+        }
+        gtk_button_set_label(GTK_BUTTON(button), "定时");
+        gtk_widget_set_sensitive(priv->timer_spin, TRUE);
     }
 }
 
@@ -219,6 +289,17 @@ on_send_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     
     const char *text = gtk_editable_get_text(GTK_EDITABLE(priv->send_entry));
     if (!text || !*text) return;
+    
+    /* 保存到历史（去重：不与最后一条相同） */
+#define MAX_HISTORY 100
+    if (priv->history->len == 0 ||
+        g_strcmp0(g_ptr_array_index(priv->history, priv->history->len - 1), text) != 0) {
+        g_ptr_array_add(priv->history, g_strdup(text));
+        if (priv->history->len > MAX_HISTORY)
+            g_ptr_array_remove_index(priv->history, 0);
+    }
+    priv->history_index = -1;
+    g_clear_pointer(&priv->history_temp, g_free);
     
     if (gtk_check_button_get_active(GTK_CHECK_BUTTON(priv->send_hex_check))) {
         terminal_tab_send_hex(self, text);
@@ -246,6 +327,54 @@ on_send_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     }
     
     gtk_editable_set_text(GTK_EDITABLE(priv->send_entry), "");
+}
+
+/* 命令历史键盘导航 (上/下键) */
+static gboolean
+on_send_entry_key(GtkEventControllerKey *controller G_GNUC_UNUSED,
+                  guint keyval,
+                  guint keycode G_GNUC_UNUSED,
+                  GdkModifierType state G_GNUC_UNUSED,
+                  gpointer user_data)
+{
+    TerminalTab *self = TERMINAL_TAB(user_data);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    
+    if (!priv->history || priv->history->len == 0) return FALSE;
+    
+    if (keyval == GDK_KEY_Up) {
+        /* 第一次按上键时保存当前输入 */
+        if (priv->history_index == -1) {
+            g_free(priv->history_temp);
+            priv->history_temp = g_strdup(
+                gtk_editable_get_text(GTK_EDITABLE(priv->send_entry)));
+            priv->history_index = (int)priv->history->len - 1;
+        } else if (priv->history_index > 0) {
+            priv->history_index--;
+        }
+        gtk_editable_set_text(GTK_EDITABLE(priv->send_entry),
+                              g_ptr_array_index(priv->history, priv->history_index));
+        /* 光标移到末尾 */
+        gtk_editable_set_position(GTK_EDITABLE(priv->send_entry), -1);
+        return TRUE;
+    } else if (keyval == GDK_KEY_Down) {
+        if (priv->history_index == -1) return FALSE;
+        
+        if (priv->history_index < (int)priv->history->len - 1) {
+            priv->history_index++;
+            gtk_editable_set_text(GTK_EDITABLE(priv->send_entry),
+                                  g_ptr_array_index(priv->history, priv->history_index));
+        } else {
+            /* 回到最新输入 */
+            priv->history_index = -1;
+            gtk_editable_set_text(GTK_EDITABLE(priv->send_entry),
+                                  priv->history_temp ? priv->history_temp : "");
+        }
+        gtk_editable_set_position(GTK_EDITABLE(priv->send_entry), -1);
+        return TRUE;
+    }
+    
+    return FALSE;
 }
 
 static void
@@ -288,6 +417,16 @@ terminal_tab_init(TerminalTab *self)
     priv->hex_mode = FALSE;
     priv->local_echo = TRUE; /* 默认为 TRUE (适应串口) */
     priv->keyword_buffer = g_string_new("");  /* 初始化关键词检测缓冲区 */
+    priv->history = g_ptr_array_new_with_free_func(g_free);
+    priv->history_index = -1;
+    priv->history_temp = NULL;
+    priv->timer_source_id = 0;
+    priv->timer_spin = NULL;
+    priv->timer_toggle = NULL;
+    priv->encoding = g_strdup("UTF-8");
+    priv->encoding_combo = NULL;
+    priv->rx_bytes = 0;
+    priv->tx_bytes = 0;
     
     gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
     gtk_widget_set_margin_start(GTK_WIDGET(self), 4);
@@ -323,7 +462,16 @@ terminal_tab_init(TerminalTab *self)
     gtk_widget_set_tooltip_text(priv->log_toggle, "开启/关闭日志记录");
     g_signal_connect(priv->log_toggle, "toggled", G_CALLBACK(on_log_toggled), self);
     gtk_box_append(GTK_BOX(priv->toolbar), priv->log_toggle);
-    
+
+    /* 编码选择 */
+    const char *encodings[] = {"UTF-8", "GBK", "GB2312", "GB18030", "ISO-8859-1", NULL};
+    priv->encoding_combo = gtk_drop_down_new_from_strings(encodings);
+    gtk_widget_set_tooltip_text(priv->encoding_combo, "接收数据编码");
+    gtk_widget_set_size_request(priv->encoding_combo, 100, -1);
+    g_signal_connect_swapped(priv->encoding_combo, "notify::selected",
+                              G_CALLBACK(on_encoding_changed), self);
+    gtk_box_append(GTK_BOX(priv->toolbar), priv->encoding_combo);
+
     gtk_box_append(GTK_BOX(self), priv->toolbar);
     
     /* 快捷键控制器 (Ctrl+F) */
@@ -438,9 +586,15 @@ terminal_tab_init(TerminalTab *self)
     gtk_widget_set_margin_top(send_box, 4);
     
     priv->send_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(priv->send_entry), "输入发送内容...");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(priv->send_entry), "输入发送内容... (↑↓翻历史)");
     gtk_widget_set_hexpand(priv->send_entry, TRUE);
     g_signal_connect(priv->send_entry, "activate", G_CALLBACK(on_entry_activate), self);
+    
+    /* 绑定上下键历史导航 */
+    GtkEventController *key_ctrl = gtk_event_controller_key_new();
+    g_signal_connect(key_ctrl, "key-pressed", G_CALLBACK(on_send_entry_key), self);
+    gtk_widget_add_controller(priv->send_entry, key_ctrl);
+    
     gtk_box_append(GTK_BOX(send_box), priv->send_entry);
     
     priv->send_hex_check = gtk_check_button_new_with_label("HEX");
@@ -450,6 +604,18 @@ terminal_tab_init(TerminalTab *self)
     priv->send_btn = gtk_button_new_with_label("发送");
     g_signal_connect(priv->send_btn, "clicked", G_CALLBACK(on_send_clicked), self);
     gtk_box_append(GTK_BOX(send_box), priv->send_btn);
+    
+    /* 定时发送控件 */
+    GtkAdjustment *adj = gtk_adjustment_new(1000, 10, 60000, 10, 100, 0);
+    priv->timer_spin = gtk_spin_button_new(adj, 1, 0);
+    gtk_widget_set_tooltip_text(priv->timer_spin, "定时间隔 (ms)");
+    gtk_widget_set_size_request(priv->timer_spin, 70, -1);
+    gtk_box_append(GTK_BOX(send_box), priv->timer_spin);
+    
+    priv->timer_toggle = gtk_toggle_button_new_with_label("定时");
+    gtk_widget_set_tooltip_text(priv->timer_toggle, "开启/关闭定时发送");
+    g_signal_connect(priv->timer_toggle, "toggled", G_CALLBACK(on_timer_toggle_clicked), self);
+    gtk_box_append(GTK_BOX(send_box), priv->timer_toggle);
     
     gtk_box_append(GTK_BOX(self), send_box);
     
@@ -564,6 +730,18 @@ terminal_tab_dispose(GObject *object)
     }
     g_free(priv->connection_id);
     priv->connection_id = NULL;
+    
+    if (priv->history) {
+        g_ptr_array_free(priv->history, TRUE);
+        priv->history = NULL;
+    }
+    g_clear_pointer(&priv->history_temp, g_free);
+    g_clear_pointer(&priv->encoding, g_free);
+
+    if (priv->timer_source_id) {
+        g_source_remove(priv->timer_source_id);
+        priv->timer_source_id = 0;
+    }
 
     G_OBJECT_CLASS(terminal_tab_parent_class)->dispose(object);
 }
@@ -604,6 +782,8 @@ terminal_tab_send_data(TerminalTab *self, const guint8 *data, gsize len)
 {
     TerminalTabClass *klass = TERMINAL_TAB_GET_CLASS(self);
     if (klass->send_data) {
+        TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+        priv->tx_bytes += len;
         klass->send_data(self, data, len);
     }
 }
@@ -755,7 +935,10 @@ void
 terminal_tab_append_data(TerminalTab *self, const guint8 *data, gsize len, gboolean is_hex)
 {
     TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
-    
+
+    /* 统计接收字节数（使用原始长度） */
+    priv->rx_bytes += len;
+
     /* 自动日志写入 */
     if (priv->log_stream && len > 0) {
         /* 异步写入，不处理错误以提高性能，忽略回调 */
@@ -832,6 +1015,25 @@ terminal_tab_append_data(TerminalTab *self, const guint8 *data, gsize len, gbool
         terminal_tab_append_text(self, "\n");
         g_free(hex);
     } else {
+        /* 编码转换：将接收数据从所选编码转为 UTF-8 再显示 */
+        guint8 *enc_buf = NULL;
+        const guint8 *display_data = data;
+        gsize display_len = len;
+
+        if (priv->encoding && g_strcmp0(priv->encoding, "UTF-8") != 0 && len > 0) {
+            gsize bytes_read = 0, bytes_written = 0;
+            GError *enc_err = NULL;
+            char *converted = g_convert_with_fallback((const char *)data, (gssize)len,
+                                                      "UTF-8", priv->encoding,
+                                                      "?", &bytes_read, &bytes_written, &enc_err);
+            if (converted) {
+                enc_buf = (guint8 *)converted;
+                display_data = enc_buf;
+                display_len = bytes_written;
+            }
+            g_clear_error(&enc_err);
+        }
+
 #ifdef HAVE_VTE
         /* 检查是否处于文件传输模式 */
         if (priv->ft_state) {
@@ -856,11 +1058,13 @@ terminal_tab_append_data(TerminalTab *self, const guint8 *data, gsize len, gbool
         }
 
         if (priv->vte && GTK_IS_WIDGET(priv->vte) && VTE_IS_TERMINAL(priv->vte)) {
-            vte_terminal_feed(VTE_TERMINAL(priv->vte), (const char *)data, len);
+            vte_terminal_feed(VTE_TERMINAL(priv->vte), (const char *)display_data, display_len);
+            g_free(enc_buf);
             return;
         }
 #endif
-        char *text = g_strndup((const char *)data, len);
+        char *text = g_strndup((const char *)display_data, display_len);
+        g_free(enc_buf);
         terminal_tab_append_text(self, text);
         g_free(text);
     }
@@ -915,7 +1119,8 @@ terminal_tab_set_font(TerminalTab *self, const char *font_desc)
         gtk_css_provider_load_from_string(provider, css);
         g_free(css);
         
-        gtk_style_context_add_provider(gtk_widget_get_style_context(priv->text_view),
+        gtk_style_context_add_provider_for_display(
+                                       gtk_widget_get_display(priv->text_view),
                                        GTK_STYLE_PROVIDER(provider),
                                        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
         g_object_unref(provider);
@@ -976,7 +1181,8 @@ terminal_tab_set_colors(TerminalTab *self, const char *bg_color, const char *fg_
         gtk_css_provider_load_from_string(provider, css);
         g_free(css);
         
-        gtk_style_context_add_provider(gtk_widget_get_style_context(priv->text_view),
+        gtk_style_context_add_provider_for_display(
+                                       gtk_widget_get_display(priv->text_view),
                                        GTK_STYLE_PROVIDER(provider),
                                        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
         g_object_unref(provider);
@@ -1110,6 +1316,59 @@ terminal_tab_get_local_echo(TerminalTab *self)
     g_return_val_if_fail(TERMINAL_IS_TAB(self), FALSE);
     TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
     return priv->local_echo;
+}
+
+/* 工具栏访问 */
+GtkWidget *
+terminal_tab_get_toolbar(TerminalTab *self)
+{
+    g_return_val_if_fail(TERMINAL_IS_TAB(self), NULL);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    return priv->toolbar;
+}
+
+/* 编码设置 */
+void
+terminal_tab_set_encoding(TerminalTab *self, const char *encoding)
+{
+    g_return_if_fail(TERMINAL_IS_TAB(self));
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    g_free(priv->encoding);
+    priv->encoding = g_strdup(encoding ? encoding : "UTF-8");
+}
+
+const char *
+terminal_tab_get_encoding(TerminalTab *self)
+{
+    g_return_val_if_fail(TERMINAL_IS_TAB(self), "UTF-8");
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    return priv->encoding ? priv->encoding : "UTF-8";
+}
+
+/* 收发字节统计 */
+guint64
+terminal_tab_get_rx_bytes(TerminalTab *self)
+{
+    g_return_val_if_fail(TERMINAL_IS_TAB(self), 0);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    return priv->rx_bytes;
+}
+
+guint64
+terminal_tab_get_tx_bytes(TerminalTab *self)
+{
+    g_return_val_if_fail(TERMINAL_IS_TAB(self), 0);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    return priv->tx_bytes;
+}
+
+void
+terminal_tab_reset_bytes(TerminalTab *self)
+{
+    g_return_if_fail(TERMINAL_IS_TAB(self));
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    priv->rx_bytes = 0;
+    priv->tx_bytes = 0;
 }
 
 void

@@ -227,28 +227,56 @@ on_add_dialog_response(GtkDialog *dialog, int response, gpointer user_data)
     gtk_window_destroy(GTK_WINDOW(dialog));
 }
 
+typedef struct {
+    QuickCommandBar *self;
+    GtkWidget *name_entry;
+    GtkWidget *cmd_entry;
+    GtkWidget *window;
+} AddDialogData;
+
+static void
+on_add_ok_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
+{
+    AddDialogData *d = user_data;
+    const char *name = gtk_editable_get_text(GTK_EDITABLE(d->name_entry));
+    const char *command = gtk_editable_get_text(GTK_EDITABLE(d->cmd_entry));
+    if (name && strlen(name) > 0 && command && strlen(command) > 0) {
+        AppConfig *config = my_terminal_app_get_config(MY_TERMINAL_APP(g_application_get_default()));
+        app_config_add_quick_command(config, name, command);
+        app_config_save(config);
+        rebuild_buttons(d->self);
+    }
+    gtk_window_destroy(GTK_WINDOW(d->window));
+    g_free(d);
+}
+
+static void
+on_add_cancel_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
+{
+    AddDialogData *d = user_data;
+    gtk_window_destroy(GTK_WINDOW(d->window));
+    g_free(d);
+}
+
 /* 点击添加按钮 */
 static void
 on_add_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
 {
     QuickCommandBar *self = QUICK_COMMAND_BAR(user_data);
     
-    GtkWidget *dialog = gtk_dialog_new_with_buttons(
-        "添加快捷命令",
-        GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(self))),
-        GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-        "取消", GTK_RESPONSE_CANCEL,
-        "添加", GTK_RESPONSE_OK,
-        NULL);
-    
+    GtkWidget *dialog = gtk_window_new();
+    gtk_window_set_title(GTK_WINDOW(dialog), "添加快捷命令");
+    gtk_window_set_transient_for(GTK_WINDOW(dialog),
+        GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(self))));
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
     gtk_window_set_default_size(GTK_WINDOW(dialog), 300, -1);
     
-    GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
-    gtk_box_set_spacing(GTK_BOX(content), 8);
+    GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_set_margin_start(content, 12);
     gtk_widget_set_margin_end(content, 12);
     gtk_widget_set_margin_top(content, 12);
     gtk_widget_set_margin_bottom(content, 12);
+    gtk_window_set_child(GTK_WINDOW(dialog), content);
     
     /* 名称输入 */
     GtkWidget *name_label = gtk_label_new("按钮名称:");
@@ -268,10 +296,25 @@ on_add_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     gtk_entry_set_placeholder_text(GTK_ENTRY(cmd_entry), "例如: reboot\\n");
     gtk_box_append(GTK_BOX(content), cmd_entry);
     
-    g_object_set_data(G_OBJECT(dialog), "name_entry", name_entry);
-    g_object_set_data(G_OBJECT(dialog), "cmd_entry", cmd_entry);
+    /* 按钮行 */
+    GtkWidget *btn_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_halign(btn_box, GTK_ALIGN_END);
+    gtk_box_append(GTK_BOX(content), btn_box);
     
-    g_signal_connect(dialog, "response", G_CALLBACK(on_add_dialog_response), self);
+    AddDialogData *d = g_new0(AddDialogData, 1);
+    d->self = self;
+    d->name_entry = name_entry;
+    d->cmd_entry = cmd_entry;
+    d->window = dialog;
+    
+    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    g_signal_connect(cancel_btn, "clicked", G_CALLBACK(on_add_cancel_clicked), d);
+    gtk_box_append(GTK_BOX(btn_box), cancel_btn);
+    
+    GtkWidget *ok_btn = gtk_button_new_with_label("添加");
+    gtk_widget_add_css_class(ok_btn, "suggested-action");
+    g_signal_connect(ok_btn, "clicked", G_CALLBACK(on_add_ok_clicked), d);
+    gtk_box_append(GTK_BOX(btn_box), ok_btn);
     
     gtk_window_present(GTK_WINDOW(dialog));
 }

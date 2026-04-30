@@ -79,6 +79,18 @@ void terminal_tab_set_user_input_callback(TerminalTab *self, TerminalTabUserInpu
 void terminal_tab_remove_user_input_callback(TerminalTab *self);
 void terminal_tab_notify_user_input(TerminalTab *self, const guint8 *data, gsize len);
 
+/* 工具栏访问 - 供子类添加自定义按钮 */
+GtkWidget *terminal_tab_get_toolbar(TerminalTab *self);
+
+/* 编码设置 */
+void terminal_tab_set_encoding(TerminalTab *self, const char *encoding);
+const char *terminal_tab_get_encoding(TerminalTab *self);
+
+/* 收发字节统计 */
+guint64 terminal_tab_get_rx_bytes(TerminalTab *self);
+guint64 terminal_tab_get_tx_bytes(TerminalTab *self);
+void terminal_tab_reset_bytes(TerminalTab *self);
+
 G_END_DECLS
 
 #endif /* MY_TERMINAL_TERMINAL_TAB_H */

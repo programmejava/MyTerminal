@@ -85,7 +85,8 @@ rebuild_list(KeywordDialogData *data)
             char *css = g_strdup_printf("label { background-color: %s; border-radius: 4px; }", alert->color);
             GtkCssProvider *provider = gtk_css_provider_new();
             gtk_css_provider_load_from_string(provider, css);
-            gtk_style_context_add_provider(gtk_widget_get_style_context(color_swatch),
+            gtk_style_context_add_provider_for_display(
+                                           gtk_widget_get_display(color_swatch),
                                            GTK_STYLE_PROVIDER(provider),
                                            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
             g_free(css);

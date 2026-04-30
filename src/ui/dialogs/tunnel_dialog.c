@@ -32,7 +32,7 @@ on_type_changed(GtkDropDown *dropdown, GParamSpec *pspec G_GNUC_UNUSED, gpointer
 }
 
 static void
-on_add_dialog_response(GtkDialog *dialog, int response, gpointer user_data)
+on_add_dialog_response(GtkWindow *dialog, int response, gpointer user_data)
 {
     AddTunnelDialogData *data = (AddTunnelDialogData *)user_data;
     
@@ -61,6 +61,13 @@ on_add_dialog_response(GtkDialog *dialog, int response, gpointer user_data)
     gtk_window_destroy(GTK_WINDOW(dialog));
 }
 
+static void
+on_add_dialog_accept_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
+{
+    AddTunnelDialogData *data = (AddTunnelDialogData *)user_data;
+    on_add_dialog_response(GTK_WINDOW(data->dialog), GTK_RESPONSE_ACCEPT, data);
+}
+
 SshTunnelConfig *
 show_add_tunnel_dialog(GtkWindow *parent)
 {
@@ -68,20 +75,22 @@ show_add_tunnel_dialog(GtkWindow *parent)
     data->result = NULL;
     
     /* 创建对话框 */
-    GtkWidget *dialog = gtk_dialog_new_with_buttons("添加端口转发",
-                                                    parent,
-                                                    GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-                                                    "取消", GTK_RESPONSE_CANCEL,
-                                                    "添加", GTK_RESPONSE_ACCEPT,
-                                                    NULL);
+    GtkWidget *dialog = gtk_window_new();
+    gtk_window_set_title(GTK_WINDOW(dialog), "添加端口转发");
+    gtk_window_set_transient_for(GTK_WINDOW(dialog), parent);
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
     data->dialog = dialog;
     gtk_window_set_default_size(GTK_WINDOW(dialog), 400, -1);
     
-    GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_window_set_child(GTK_WINDOW(dialog), outer);
+
+    GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_margin_start(content, 12);
     gtk_widget_set_margin_end(content, 12);
     gtk_widget_set_margin_top(content, 12);
     gtk_widget_set_margin_bottom(content, 12);
+    gtk_box_append(GTK_BOX(outer), content);
     
     GtkWidget *grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
@@ -150,7 +159,21 @@ show_add_tunnel_dialog(GtkWindow *parent)
     gtk_widget_set_opacity(info, 0.7);
     gtk_grid_attach(GTK_GRID(grid), info, 0, row, 2, 1);
     
-    g_signal_connect(dialog, "response", G_CALLBACK(on_add_dialog_response), data);
+    /* 按钮行 */
+    GtkWidget *btn_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_halign(btn_box, GTK_ALIGN_END);
+    gtk_widget_set_margin_end(btn_box, 12);
+    gtk_widget_set_margin_bottom(btn_box, 12);
+    gtk_box_append(GTK_BOX(outer), btn_box);
+    
+    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    g_signal_connect_swapped(cancel_btn, "clicked", G_CALLBACK(gtk_window_destroy), dialog);
+    gtk_box_append(GTK_BOX(btn_box), cancel_btn);
+    
+    GtkWidget *accept_btn = gtk_button_new_with_label("添加");
+    gtk_widget_add_css_class(accept_btn, "suggested-action");
+    gtk_box_append(GTK_BOX(btn_box), accept_btn);
+    g_signal_connect(accept_btn, "clicked", G_CALLBACK(on_add_dialog_accept_clicked), data);
     
     /* 运行对话框 (阻塞) */
     gtk_window_present(GTK_WINDOW(dialog));
@@ -269,15 +292,17 @@ show_tunnel_dialog(GtkWindow *parent, ssh_session session)
     data->manager = ssh_tunnel_manager_new(session);
     
     /* 创建对话框 */
-    GtkWidget *dialog = gtk_dialog_new_with_buttons("SSH端口转发管理",
-                                                    parent,
-                                                    GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
-                                                    "关闭", GTK_RESPONSE_CLOSE,
-                                                    NULL);
+    GtkWidget *dialog = gtk_window_new();
+    gtk_window_set_title(GTK_WINDOW(dialog), "SSH端口转发管理");
+    gtk_window_set_transient_for(GTK_WINDOW(dialog), parent);
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
     data->dialog = dialog;
     gtk_window_set_default_size(GTK_WINDOW(dialog), 500, 400);
     
-    GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    GtkWidget *outer_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_window_set_child(GTK_WINDOW(dialog), outer_box);
+
+    GtkWidget *content = outer_box;
     
     /* 工具栏 */
     GtkWidget *toolbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
@@ -308,7 +333,16 @@ show_tunnel_dialog(GtkWindow *parent, ssh_session session)
     
     rebuild_tunnel_list(data);
     
-    g_signal_connect_swapped(dialog, "response", G_CALLBACK(gtk_window_destroy), dialog);
+    /* 关闭按钮 */
+    GtkWidget *close_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_halign(close_box, GTK_ALIGN_END);
+    gtk_widget_set_margin_end(close_box, 8);
+    gtk_widget_set_margin_bottom(close_box, 8);
+    GtkWidget *close_btn = gtk_button_new_with_label("关闭");
+    g_signal_connect_swapped(close_btn, "clicked", G_CALLBACK(gtk_window_destroy), dialog);
+    gtk_box_append(GTK_BOX(close_box), close_btn);
+    gtk_box_append(GTK_BOX(content), close_box);
+    
     g_signal_connect_swapped(dialog, "destroy", G_CALLBACK(g_free), data);
     
     gtk_window_present(GTK_WINDOW(dialog));

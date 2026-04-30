@@ -9,6 +9,9 @@ echo "=== Setting up Environment ==="
 # Clean previous build
 rm -rf "$APP_DIR" MyTerminal*.AppImage
 
+# FUSE 不可用时用 --appimage-extract-and-run
+export APPIMAGE_EXTRACT_AND_RUN=1
+
 # Prepare tools
 chmod +x linuxdeploy-aarch64.AppImage
 chmod +x appimagetool-aarch64.AppImage
