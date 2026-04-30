@@ -1,0 +1,192 @@
+/*
+ * MyTerminal - 串口终端程序
+ * tab_manager.c - Tab页管理器实现 (使用AdwTabView)
+ */
+
+#include "tab_manager.h"
+#include "../terminal/terminal_tab.h"
+
+struct _TabManager {
+    GtkBox parent_instance;
+    
+    AdwTabView *tab_view;
+    AdwTabBar *tab_bar;
+};
+
+G_DEFINE_TYPE(TabManager, tab_manager, GTK_TYPE_BOX)
+
+static void
+tab_manager_init(TabManager *self)
+{
+    gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
+    
+    /* Tab栏 */
+    self->tab_bar = ADW_TAB_BAR(adw_tab_bar_new());
+    gtk_box_append(GTK_BOX(self), GTK_WIDGET(self->tab_bar));
+    
+    /* Tab视图 */
+    self->tab_view = ADW_TAB_VIEW(adw_tab_view_new());
+    gtk_widget_set_vexpand(GTK_WIDGET(self->tab_view), TRUE);
+    gtk_widget_set_hexpand(GTK_WIDGET(self->tab_view), TRUE);
+    gtk_box_append(GTK_BOX(self), GTK_WIDGET(self->tab_view));
+    
+    /* 关联Tab栏和Tab视图 */
+    adw_tab_bar_set_view(self->tab_bar, self->tab_view);
+}
+
+static void
+tab_manager_class_init(TabManagerClass *klass G_GNUC_UNUSED)
+{
+}
+
+GtkWidget *
+tab_manager_new(void)
+{
+    return g_object_new(TAB_MANAGER_TYPE, NULL);
+}
+
+void
+tab_manager_add_tab(TabManager *self, GtkWidget *content, const char *title, gboolean closeable G_GNUC_UNUSED)
+{
+    /* Validate inputs to prevent segfault */
+    if (!self || !self->tab_view || !content) {
+        g_warning("tab_manager_add_tab: Invalid self, tab_view or content (NULL)");
+        return;
+    }
+    if (!GTK_IS_WIDGET(content)) {
+        g_warning("tab_manager_add_tab: Content is not a valid GtkWidget");
+        return;
+    }
+    
+    AdwTabPage *page = adw_tab_view_append(self->tab_view, content);
+    if (!page) {
+        g_warning("tab_manager_add_tab: adw_tab_view_append returned NULL");
+        return;
+    }
+    
+    adw_tab_page_set_title(page, title ? title : "Tab");
+    
+    /* 切换到新Tab */
+    adw_tab_view_set_selected_page(self->tab_view, page);
+}
+
+void
+tab_manager_close_current(TabManager *self)
+{
+    AdwTabPage *page = adw_tab_view_get_selected_page(self->tab_view);
+    if (page && adw_tab_view_get_n_pages(self->tab_view) > 1) {
+        adw_tab_view_close_page(self->tab_view, page);
+    }
+}
+
+void
+tab_manager_close_tab(TabManager *self, int index)
+{
+    AdwTabPage *page = adw_tab_view_get_nth_page(self->tab_view, index);
+    if (page) {
+        adw_tab_view_close_page(self->tab_view, page);
+    }
+}
+
+void
+tab_manager_next_tab(TabManager *self)
+{
+    int n = adw_tab_view_get_n_pages(self->tab_view);
+    if (n <= 1) return;
+    
+    AdwTabPage *current = adw_tab_view_get_selected_page(self->tab_view);
+    if (!current) return;
+    
+    int pos = adw_tab_view_get_page_position(self->tab_view, current);
+    int next = (pos + 1) % n;
+    
+    AdwTabPage *page = adw_tab_view_get_nth_page(self->tab_view, next);
+    if (page) {
+        adw_tab_view_set_selected_page(self->tab_view, page);
+    }
+}
+
+void
+tab_manager_prev_tab(TabManager *self)
+{
+    int n = adw_tab_view_get_n_pages(self->tab_view);
+    if (n <= 1) return;
+    
+    AdwTabPage *current = adw_tab_view_get_selected_page(self->tab_view);
+    if (!current) return;
+    
+    int pos = adw_tab_view_get_page_position(self->tab_view, current);
+    int prev = (pos - 1 + n) % n;
+    
+    AdwTabPage *page = adw_tab_view_get_nth_page(self->tab_view, prev);
+    if (page) {
+        adw_tab_view_set_selected_page(self->tab_view, page);
+    }
+}
+
+int
+tab_manager_get_tab_count(TabManager *self)
+{
+    return adw_tab_view_get_n_pages(self->tab_view);
+}
+
+AdwTabView *
+tab_manager_get_view(TabManager *self)
+{
+    return self->tab_view;
+}
+
+GtkWidget *
+tab_manager_get_current_page(TabManager *self)
+{
+    AdwTabPage *page = adw_tab_view_get_selected_page(self->tab_view);
+    if (page) {
+        return adw_tab_page_get_child(page);
+    }
+    return NULL;
+}
+
+/* 查找已存在的连接Tab */
+GtkWidget *
+tab_manager_find_tab_by_connection_id(TabManager *self, const char *conn_id)
+{
+    if (!self || !self->tab_view || !conn_id) return NULL;
+    
+    int n = adw_tab_view_get_n_pages(self->tab_view);
+    for (int i = 0; i < n; i++) {
+        AdwTabPage *page = adw_tab_view_get_nth_page(self->tab_view, i);
+        if (!page) continue;
+        
+        GtkWidget *child = adw_tab_page_get_child(page);
+        if (!child) continue;
+        
+        /* Check if this is a TerminalTab and compare connection ID */
+        if (TERMINAL_IS_TAB(child)) {
+            const char *tab_conn_id = terminal_tab_get_connection_id(TERMINAL_TAB(child));
+            if (tab_conn_id && g_strcmp0(tab_conn_id, conn_id) == 0) {
+                return child;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* 切换到指定Tab */
+gboolean
+tab_manager_switch_to_tab(TabManager *self, GtkWidget *tab)
+{
+    if (!self || !self->tab_view || !tab) return FALSE;
+    
+    int n = adw_tab_view_get_n_pages(self->tab_view);
+    for (int i = 0; i < n; i++) {
+        AdwTabPage *page = adw_tab_view_get_nth_page(self->tab_view, i);
+        if (!page) continue;
+        
+        GtkWidget *child = adw_tab_page_get_child(page);
+        if (child == tab) {
+            adw_tab_view_set_selected_page(self->tab_view, page);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}

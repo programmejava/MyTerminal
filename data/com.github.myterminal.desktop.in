@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=MyTerminal
+Comment=Serial Port Terminal Application
+Exec=myterminal
+Icon=com.github.myterminal
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
+Keywords=serial;ssh;terminal;uart;

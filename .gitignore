@@ -1,0 +1,25 @@
+# 构建目录
+build/
+
+# 编译中间产物
+*.o
+*.a
+*.so
+
+# 打包产物
+packaging/AppDir/
+packaging/*.AppImage
+packaging/appimagetool
+packaging/linuxdeploy-plugin-gtk
+packaging/linuxdeploy-aarch64.AppImage
+packaging/runlog.txt
+
+# 编辑器
+.vscode/
+*.swp
+*.swo
+*~
+
+# 日志
+*.log
+build_log.txt
