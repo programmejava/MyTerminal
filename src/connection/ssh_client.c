@@ -4,6 +4,7 @@
  */
 
 #include "ssh_client.h"
+#include "../i18n.h"
 #include <libssh/libssh.h>
 #include <string.h>
 #include <stdio.h>
@@ -61,7 +62,7 @@ ssh_client_connect(SSHClient *client, const SSHConfig *config, GError **error)
     int rc = ssh_connect(client->session);
     if (rc != SSH_OK) {
         g_set_error(error, G_IO_ERROR, G_IO_ERROR_CONNECTION_REFUSED,
-                    "连接失败: %s", ssh_get_error(client->session));
+                    "%s: %s", _("Connection failed"), ssh_get_error(client->session));
         return FALSE;
     }
     
@@ -91,7 +92,7 @@ ssh_client_connect(SSHClient *client, const SSHConfig *config, GError **error)
     
     if (rc != SSH_AUTH_SUCCESS) {
         g_set_error(error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED,
-                    "认证失败: %s", ssh_get_error(client->session));
+                    "%s: %s", _("Authentication failed"), ssh_get_error(client->session));
         ssh_disconnect(client->session);
         return FALSE;
     }
@@ -99,14 +100,14 @@ ssh_client_connect(SSHClient *client, const SSHConfig *config, GError **error)
     /* 打开通道 */
     client->channel = ssh_channel_new(client->session);
     if (!client->channel) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "无法创建通道");
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", _("Unable to create channel"));
         ssh_disconnect(client->session);
         return FALSE;
     }
     
     rc = ssh_channel_open_session(client->channel);
     if (rc != SSH_OK) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "无法打开会话通道");
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", _("Unable to open session channel"));
         ssh_channel_free(client->channel);
         client->channel = NULL;
         ssh_disconnect(client->session);
@@ -116,14 +117,14 @@ ssh_client_connect(SSHClient *client, const SSHConfig *config, GError **error)
     /* 请求PTY */
     rc = ssh_channel_request_pty(client->channel);
     if (rc != SSH_OK) {
-        g_warning("请求PTY失败: %s", ssh_get_error(client->session));
+        g_warning("PTY request failed: %s", ssh_get_error(client->session));
         /* PTY失败不一定是致命错误，继续尝试 */
     }
     
     /* 请求Shell (必须在阻塞模式下) */
     rc = ssh_channel_request_shell(client->channel);
     if (rc != SSH_OK) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "无法请求Shell: %s", ssh_get_error(client->session));
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s: %s", _("Unable to request shell"), ssh_get_error(client->session));
         ssh_channel_close(client->channel);
         ssh_channel_free(client->channel);
         client->channel = NULL;

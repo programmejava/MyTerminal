@@ -11,6 +11,7 @@
 G_BEGIN_DECLS
 
 GtkWidget *welcome_page_new(void);
+void welcome_page_refresh_ui(GtkWidget *page);
 
 G_END_DECLS
 

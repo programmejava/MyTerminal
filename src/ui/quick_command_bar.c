@@ -6,6 +6,7 @@
 #include "quick_command_bar.h"
 #include "../config/app_config.h"
 #include "../app/application.h"
+#include "../i18n.h"
 
 struct _QuickCommandBar {
     GtkBox parent_instance;
@@ -51,7 +52,7 @@ quick_command_bar_init(QuickCommandBar *self)
     
     /* 添加按钮 */
     self->add_btn = gtk_button_new_from_icon_name("list-add-symbolic");
-    gtk_widget_set_tooltip_text(self->add_btn, "添加快捷命令");
+    gtk_widget_set_tooltip_text(self->add_btn, _("Add quick command"));
     g_signal_connect(self->add_btn, "clicked", G_CALLBACK(on_add_clicked), self);
     gtk_box_append(GTK_BOX(self), self->add_btn);
 }
@@ -122,6 +123,7 @@ cleanup_popover_idle(gpointer user_data)
     if (GTK_IS_WIDGET(popover) && gtk_widget_get_parent(popover) != NULL) {
         gtk_widget_unparent(popover);
     }
+    g_object_unref(popover);
     return G_SOURCE_REMOVE;
 }
 
@@ -130,7 +132,7 @@ static void
 on_popover_closed(GtkPopover *popover, gpointer user_data G_GNUC_UNUSED)
 {
     /* Defer cleanup to idle to let GTK finish processing events */
-    g_idle_add(cleanup_popover_idle, popover);
+    g_idle_add(cleanup_popover_idle, g_object_ref(popover));
 }
 
 /* 右键菜单事件 */
@@ -145,7 +147,7 @@ on_button_right_click(GtkGestureClick *gesture G_GNUC_UNUSED,
     
     /* 创建简单菜单 */
     GMenu *menu = g_menu_new();
-    g_menu_append(menu, "删除", "popup.delete");
+    g_menu_append(menu, _("Delete"), "popup.delete");
     
     GtkWidget *popover = gtk_popover_menu_new_from_model(G_MENU_MODEL(menu));
     gtk_widget_set_parent(popover, button);
@@ -203,30 +205,6 @@ rebuild_buttons(QuickCommandBar *self)
     }
 }
 
-/* 添加命令对话框回调 */
-static void
-on_add_dialog_response(GtkDialog *dialog, int response, gpointer user_data)
-{
-    QuickCommandBar *self = QUICK_COMMAND_BAR(user_data);
-    
-    if (response == GTK_RESPONSE_OK) {
-        GtkWidget *name_entry = g_object_get_data(G_OBJECT(dialog), "name_entry");
-        GtkWidget *cmd_entry = g_object_get_data(G_OBJECT(dialog), "cmd_entry");
-        
-        const char *name = gtk_editable_get_text(GTK_EDITABLE(name_entry));
-        const char *command = gtk_editable_get_text(GTK_EDITABLE(cmd_entry));
-        
-        if (name && strlen(name) > 0 && command && strlen(command) > 0) {
-            AppConfig *config = my_terminal_app_get_config(MY_TERMINAL_APP(g_application_get_default()));
-            app_config_add_quick_command(config, name, command);
-            app_config_save(config);
-            rebuild_buttons(self);
-        }
-    }
-    
-    gtk_window_destroy(GTK_WINDOW(dialog));
-}
-
 typedef struct {
     QuickCommandBar *self;
     GtkWidget *name_entry;
@@ -265,7 +243,7 @@ on_add_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     QuickCommandBar *self = QUICK_COMMAND_BAR(user_data);
     
     GtkWidget *dialog = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(dialog), "添加快捷命令");
+    gtk_window_set_title(GTK_WINDOW(dialog), _("Add Quick Command"));
     gtk_window_set_transient_for(GTK_WINDOW(dialog),
         GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(self))));
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
@@ -279,21 +257,21 @@ on_add_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     gtk_window_set_child(GTK_WINDOW(dialog), content);
     
     /* 名称输入 */
-    GtkWidget *name_label = gtk_label_new("按钮名称:");
+    GtkWidget *name_label = gtk_label_new(_("Button Name:"));
     gtk_widget_set_halign(name_label, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(content), name_label);
     
     GtkWidget *name_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(name_entry), "例如: 重启");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(name_entry), _("Example: Reboot"));
     gtk_box_append(GTK_BOX(content), name_entry);
     
     /* 命令输入 */
-    GtkWidget *cmd_label = gtk_label_new("发送内容 (支持 \\n \\r):");
+    GtkWidget *cmd_label = gtk_label_new(_("Content to Send (supports \\n and \\r):"));
     gtk_widget_set_halign(cmd_label, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(content), cmd_label);
     
     GtkWidget *cmd_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(cmd_entry), "例如: reboot\\n");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(cmd_entry), _("Example: reboot\\n"));
     gtk_box_append(GTK_BOX(content), cmd_entry);
     
     /* 按钮行 */
@@ -307,11 +285,11 @@ on_add_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     d->cmd_entry = cmd_entry;
     d->window = dialog;
     
-    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
     g_signal_connect(cancel_btn, "clicked", G_CALLBACK(on_add_cancel_clicked), d);
     gtk_box_append(GTK_BOX(btn_box), cancel_btn);
     
-    GtkWidget *ok_btn = gtk_button_new_with_label("添加");
+    GtkWidget *ok_btn = gtk_button_new_with_label(_("Add"));
     gtk_widget_add_css_class(ok_btn, "suggested-action");
     g_signal_connect(ok_btn, "clicked", G_CALLBACK(on_add_ok_clicked), d);
     gtk_box_append(GTK_BOX(btn_box), ok_btn);

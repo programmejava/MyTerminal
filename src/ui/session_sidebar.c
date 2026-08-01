@@ -11,6 +11,7 @@
 #include "dialogs/ssh_dialog.h"
 #include "dialogs/netserial_dialog.h"
 #include <json-glib/json-glib.h>
+#include "../i18n.h"
 
 struct _SessionSidebar {
     GtkBox parent_instance;
@@ -22,6 +23,58 @@ struct _SessionSidebar {
 };
 
 G_DEFINE_TYPE(SessionSidebar, session_sidebar, GTK_TYPE_BOX)
+
+static int
+get_adaptive_sidebar_width(GtkWindow *parent_window)
+{
+    GdkDisplay *display = NULL;
+    GdkMonitor *monitor = NULL;
+    gboolean owns_monitor_ref = FALSE;
+
+    if (parent_window) {
+        display = gtk_widget_get_display(GTK_WIDGET(parent_window));
+        if (display && GTK_IS_NATIVE(parent_window)) {
+            GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(parent_window));
+            if (surface) {
+                monitor = gdk_display_get_monitor_at_surface(display, surface);
+            }
+        }
+    }
+
+    if (!monitor && display) {
+        GListModel *monitors = gdk_display_get_monitors(display);
+        if (monitors && g_list_model_get_n_items(monitors) > 0) {
+            monitor = GDK_MONITOR(g_list_model_get_item(monitors, 0));
+            owns_monitor_ref = (monitor != NULL);
+        }
+    }
+
+    if (!GDK_IS_MONITOR(monitor)) {
+        return 180;
+    }
+
+    GdkRectangle geometry;
+    gdk_monitor_get_geometry(monitor, &geometry);
+
+    if (owns_monitor_ref) {
+        g_object_unref(monitor);
+    }
+
+    if (geometry.width <= 800 || geometry.height <= 600) {
+        return CLAMP(geometry.width / 5, 120, 150);
+    }
+
+    return CLAMP(geometry.width / 4, 140, 220);
+}
+
+static const char *
+get_type_icon_name(const char *type)
+{
+    if (g_strcmp0(type, "serial") == 0) return "port-symbolic";
+    if (g_strcmp0(type, "ssh") == 0) return "computer-symbolic";
+    if (g_strcmp0(type, "network") == 0) return "network-workgroup-symbolic";
+    return "folder-remote-symbolic";
+}
 
 /* 前向声明 */
 static void rebuild_session_list(SessionSidebar *self);
@@ -45,15 +98,17 @@ static void
 session_sidebar_init(SessionSidebar *self)
 {
     gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
-    gtk_widget_set_size_request(GTK_WIDGET(self), 180, -1);
+    gtk_widget_set_size_request(GTK_WIDGET(self), 140, -1);
     gtk_widget_set_margin_start(GTK_WIDGET(self), 4);
     gtk_widget_set_margin_end(GTK_WIDGET(self), 4);
     gtk_widget_set_margin_top(GTK_WIDGET(self), 4);
     gtk_widget_set_margin_bottom(GTK_WIDGET(self), 4);
     
     /* 标题 */
-    self->header_label = gtk_label_new("保存的会话");
+    self->header_label = gtk_label_new(_("Saved Sessions"));
     gtk_widget_add_css_class(self->header_label, "heading");
+    gtk_label_set_ellipsize(GTK_LABEL(self->header_label), PANGO_ELLIPSIZE_END);
+    gtk_label_set_xalign(GTK_LABEL(self->header_label), 0);
     gtk_widget_set_margin_bottom(self->header_label, 8);
     gtk_box_append(GTK_BOX(self), self->header_label);
     
@@ -78,20 +133,10 @@ session_sidebar_init(SessionSidebar *self)
     gtk_box_append(GTK_BOX(self), scroll);
     
     /* 添加按钮 */
-    self->add_btn = gtk_button_new_with_label("+ 添加会话");
+    self->add_btn = gtk_button_new_with_label(_("+ Add Session"));
     gtk_widget_set_margin_top(self->add_btn, 8);
     g_signal_connect(self->add_btn, "clicked", G_CALLBACK(on_add_clicked), self);
     gtk_box_append(GTK_BOX(self), self->add_btn);
-}
-
-/* 获取类型图标 */
-static const char *
-get_type_icon(const char *type)
-{
-    if (g_strcmp0(type, "serial") == 0) return "🔌";
-    if (g_strcmp0(type, "ssh") == 0) return "🖥️";
-    if (g_strcmp0(type, "network") == 0) return "🌐";
-    return "📡";
 }
 
 typedef struct {
@@ -108,9 +153,6 @@ idle_delete_session(gpointer user_data)
     int index = data->index;
     
     AppConfig *config = my_terminal_app_get_config(MY_TERMINAL_APP(g_application_get_default()));
-    GPtrArray *sessions = app_config_get_saved_sessions(config);
-
-    
     app_config_remove_saved_session(config, index);
     
     /* Re-fetch if needed, or just save */
@@ -180,7 +222,7 @@ on_row_right_click(GtkGestureClick *gesture,
     GtkWidget *popover = gtk_popover_new();
     gtk_widget_set_parent(popover, row);
     
-    GtkWidget *btn = gtk_button_new_with_label("删除会话");
+    GtkWidget *btn = gtk_button_new_with_label(_("Delete Session"));
     gtk_widget_add_css_class(btn, "flat");
     gtk_widget_set_size_request(btn, 100, -1);
     
@@ -197,6 +239,20 @@ on_row_right_click(GtkGestureClick *gesture,
     gtk_popover_popup(GTK_POPOVER(popover));
 }
 
+static void
+session_sidebar_refresh_labels(SessionSidebar *self)
+{
+    if (!self) return;
+
+    if (self->header_label) {
+        gtk_label_set_text(GTK_LABEL(self->header_label), _("Saved Sessions"));
+    }
+
+    if (self->add_btn) {
+        gtk_button_set_label(GTK_BUTTON(self->add_btn), _("+ Add Session"));
+    }
+}
+
 /* 重建会话列表 */
 static void
 rebuild_session_list(SessionSidebar *self)
@@ -211,7 +267,7 @@ rebuild_session_list(SessionSidebar *self)
     GPtrArray *sessions = app_config_get_saved_sessions(config);
     
     if (!sessions || sessions->len == 0) {
-        GtkWidget *empty_label = gtk_label_new("暂无保存的会话");
+        GtkWidget *empty_label = gtk_label_new(_("No saved sessions yet"));
         gtk_widget_set_opacity(empty_label, 0.6);
         /* Use non-activatable row to prevent crashes when clicking */
         GtkWidget *empty_row = gtk_list_box_row_new();
@@ -225,21 +281,25 @@ rebuild_session_list(SessionSidebar *self)
     for (guint i = 0; i < sessions->len; i++) {
         SavedSession *session = g_ptr_array_index(sessions, i);
         
-        GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-        gtk_widget_set_margin_start(box, 4);
-        gtk_widget_set_margin_end(box, 4);
-        gtk_widget_set_margin_top(box, 4);
-        gtk_widget_set_margin_bottom(box, 4);
+        GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+        gtk_widget_set_margin_start(box, 3);
+        gtk_widget_set_margin_end(box, 3);
+        gtk_widget_set_margin_top(box, 3);
+        gtk_widget_set_margin_bottom(box, 3);
         
         /* 图标 */
-        GtkWidget *icon = gtk_label_new(get_type_icon(session->type));
+        GtkWidget *icon = gtk_image_new_from_icon_name(get_type_icon_name(session->type));
+        gtk_widget_set_valign(icon, GTK_ALIGN_CENTER);
         gtk_box_append(GTK_BOX(box), icon);
         
         /* 名称 */
         GtkWidget *name_label = gtk_label_new(session->name);
         gtk_label_set_ellipsize(GTK_LABEL(name_label), PANGO_ELLIPSIZE_END);
+        gtk_label_set_single_line_mode(GTK_LABEL(name_label), TRUE);
+        gtk_label_set_max_width_chars(GTK_LABEL(name_label), 16);
         gtk_widget_set_hexpand(name_label, TRUE);
         gtk_label_set_xalign(GTK_LABEL(name_label), 0);
+        gtk_widget_set_tooltip_text(name_label, session->name);
         gtk_box_append(GTK_BOX(box), name_label);
         
         GtkWidget *row = gtk_list_box_row_new();
@@ -284,16 +344,26 @@ on_row_activated(GtkListBox *list_box G_GNUC_UNUSED, GtkListBoxRow *row, gpointe
     char *conn_id = NULL;
     
     if (g_strcmp0(type, "serial") == 0) {
-        conn_id = g_strdup(json_object_get_string_member(params, "port"));
+        if (json_object_has_member(params, "port")) {
+            conn_id = g_strdup(json_object_get_string_member(params, "port"));
+        }
     } else if (g_strcmp0(type, "ssh") == 0) {
-        const char *host = json_object_get_string_member(params, "host");
-        const char *user = json_object_get_string_member(params, "username");
-        int port = json_object_has_member(params, "port") ? json_object_get_int_member(params, "port") : 22;
-        conn_id = g_strdup_printf("%s@%s:%d", user, host, port);
+        if (json_object_has_member(params, "host") && json_object_has_member(params, "username")) {
+            const char *host = json_object_get_string_member(params, "host");
+            const char *user = json_object_get_string_member(params, "username");
+            int port = json_object_has_member(params, "port") ? json_object_get_int_member(params, "port") : 22;
+            if (host && user) {
+                conn_id = g_strdup_printf("%s@%s:%d", user, host, port);
+            }
+        }
     } else if (g_strcmp0(type, "network") == 0) {
-        const char *host = json_object_get_string_member(params, "host");
-        int port = json_object_get_int_member(params, "port");
-        conn_id = g_strdup_printf("%s:%d", host, port);
+        if (json_object_has_member(params, "host") && json_object_has_member(params, "port")) {
+            const char *host = json_object_get_string_member(params, "host");
+            int port = json_object_get_int_member(params, "port");
+            if (host) {
+                conn_id = g_strdup_printf("%s:%d", host, port);
+            }
+        }
     }
     
     /* 检查是否已有打开的连接 */
@@ -319,27 +389,61 @@ on_row_activated(GtkListBox *list_box G_GNUC_UNUSED, GtkListBoxRow *row, gpointe
     
     /* 不存在，创建新连接 */
     if (g_strcmp0(type, "serial") == 0) {
-        SerialConfig *config = g_new0(SerialConfig, 1);
+        if (!json_object_has_member(params, "port")) {
+            g_object_unref(parser);
+            return;
+        }
+
+        SerialConfig *config = serial_config_new();
         config->port_name = g_strdup(json_object_get_string_member(params, "port"));
-        config->baud_rate = json_object_get_int_member(params, "baud_rate");
+        if (!config->port_name || config->port_name[0] == '\0') {
+            serial_config_free(config);
+            g_object_unref(parser);
+            return;
+        }
+
+        config->baud_rate = json_object_has_member(params, "baud_rate") ?
+                           json_object_get_int_member(params, "baud_rate") : 115200;
         config->data_bits = json_object_has_member(params, "data_bits") ? 
                            json_object_get_int_member(params, "data_bits") : 8;
         config->parity = json_object_has_member(params, "parity") ?
                         json_object_get_int_member(params, "parity") : 0;
         config->stop_bits = json_object_has_member(params, "stop_bits") ?
                            json_object_get_int_member(params, "stop_bits") : 1;
+
+        config->data_bits = CLAMP(config->data_bits, 5, 8);
+        config->parity = CLAMP(config->parity, 0, 4);
+        config->stop_bits = (config->stop_bits == 2) ? 2 : 1;
         
         my_terminal_window_add_serial_tab(MY_TERMINAL_WINDOW(self->parent_window), config);
         
     } else if (g_strcmp0(type, "ssh") == 0) {
-        SSHConfig *config = g_new0(SSHConfig, 1);
+        if (!json_object_has_member(params, "host") || !json_object_has_member(params, "username")) {
+            g_object_unref(parser);
+            return;
+        }
+
+        SSHConfig *config = ssh_config_new();
+        g_free(config->hostname);
         config->hostname = g_strdup(json_object_get_string_member(params, "host"));
         config->port = json_object_has_member(params, "port") ?
                       json_object_get_int_member(params, "port") : 22;
+        g_free(config->username);
         config->username = g_strdup(json_object_get_string_member(params, "username"));
+
+        if (!config->hostname || !config->username ||
+            config->hostname[0] == '\0' || config->username[0] == '\0') {
+            ssh_config_free(config);
+            g_object_unref(parser);
+            return;
+        }
+        if (config->port <= 0 || config->port > 65535) {
+            config->port = 22;
+        }
         
         config->auth_type = json_object_has_member(params, "auth_type") ? 
                            json_object_get_int_member(params, "auth_type") : 0;
+        config->auth_type = (config->auth_type == 1) ? 1 : 0;
                            
         if (config->auth_type == 0) {
             config->password = json_object_has_member(params, "password") ?
@@ -352,22 +456,37 @@ on_row_activated(GtkListBox *list_box G_GNUC_UNUSED, GtkListBoxRow *row, gpointe
         }
         
         if (json_object_has_member(params, "term_type")) {
-            g_free(config->term_type); /* Free default */
+            g_free(config->term_type);
             config->term_type = g_strdup(json_object_get_string_member(params, "term_type"));
         }
         
         if (json_object_has_member(params, "timeout_ms")) {
             config->timeout_ms = json_object_get_int_member(params, "timeout_ms");
         }
+        if (config->timeout_ms <= 0) {
+            config->timeout_ms = 10000;
+        }
         
         my_terminal_window_add_ssh_tab(MY_TERMINAL_WINDOW(self->parent_window), config);
         
     } else if (g_strcmp0(type, "network") == 0) {
-        NetSerialConfig *config = g_new0(NetSerialConfig, 1);
+        if (!json_object_has_member(params, "host") || !json_object_has_member(params, "port")) {
+            g_object_unref(parser);
+            return;
+        }
+
+        NetSerialConfig *config = net_serial_config_new();
+        g_free(config->address);
         config->address = g_strdup(json_object_get_string_member(params, "host"));
         config->port = json_object_get_int_member(params, "port");
         config->is_udp = json_object_has_member(params, "is_udp") ?
                         json_object_get_boolean_member(params, "is_udp") : FALSE;
+
+        if (!config->address || config->address[0] == '\0' || config->port <= 0 || config->port > 65535) {
+            net_serial_config_free(config);
+            g_object_unref(parser);
+            return;
+        }
         
         my_terminal_window_add_net_serial_tab_with_config(MY_TERMINAL_WINDOW(self->parent_window), config);
     }
@@ -423,7 +542,7 @@ on_add_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     
     /* 创建选择对话框 */
     GtkWidget *dialog = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(dialog), "添加会话");
+    gtk_window_set_title(GTK_WINDOW(dialog), _("Add Session"));
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
     gtk_window_set_transient_for(GTK_WINDOW(dialog), self->parent_window);
     gtk_window_set_default_size(GTK_WINDOW(dialog), 250, -1);
@@ -434,18 +553,18 @@ on_add_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     gtk_widget_set_margin_top(box, 16);
     gtk_widget_set_margin_bottom(box, 16);
     
-    GtkWidget *label = gtk_label_new("选择连接类型:");
+    GtkWidget *label = gtk_label_new(_("Select connection type:"));
     gtk_box_append(GTK_BOX(box), label);
     
-    GtkWidget *serial_btn = gtk_button_new_with_label("🔌 串口");
+    GtkWidget *serial_btn = gtk_button_new_with_label(_("🔌 Serial"));
     g_signal_connect(serial_btn, "clicked", G_CALLBACK(on_add_serial_session), self);
     gtk_box_append(GTK_BOX(box), serial_btn);
     
-    GtkWidget *ssh_btn = gtk_button_new_with_label("🖥️ SSH");
+    GtkWidget *ssh_btn = gtk_button_new_with_label(_("🖥️ SSH"));
     g_signal_connect(ssh_btn, "clicked", G_CALLBACK(on_add_ssh_session), self);
     gtk_box_append(GTK_BOX(box), ssh_btn);
     
-    GtkWidget *net_btn = gtk_button_new_with_label("🌐 网络");
+    GtkWidget *net_btn = gtk_button_new_with_label(_("🌐 Network"));
     g_signal_connect(net_btn, "clicked", G_CALLBACK(on_add_network_session), self);
     gtk_box_append(GTK_BOX(box), net_btn);
     
@@ -468,15 +587,25 @@ session_sidebar_new(GtkWindow *parent_window)
 {
     SessionSidebar *sidebar = g_object_new(SESSION_SIDEBAR_TYPE, NULL);
     sidebar->parent_window = parent_window;
+    gtk_widget_set_size_request(GTK_WIDGET(sidebar),
+                                get_adaptive_sidebar_width(parent_window),
+                                -1);
     /* Defer rebuild to avoid accessing config during early init */
     g_idle_add(deferred_rebuild_session_list, sidebar);
     return GTK_WIDGET(sidebar);
 }
 
 void
+session_sidebar_refresh_ui(SessionSidebar *sidebar)
+{
+    if (!sidebar) return;
+
+    session_sidebar_refresh_labels(sidebar);
+    rebuild_session_list(sidebar);
+}
+
+void
 session_sidebar_reload(SessionSidebar *sidebar)
 {
-    if (sidebar) {
-        rebuild_session_list(sidebar);
-    }
+    session_sidebar_refresh_ui(sidebar);
 }

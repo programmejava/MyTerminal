@@ -7,6 +7,7 @@
 #include "../connection/ssh_client.h"
 #include "../config/app_config.h"
 #include "../app/application.h"
+#include "../i18n.h"
 #include <json-glib/json-glib.h>
 
 #define RECONNECT_INTERVAL_MS 5000  /* SSH 自动重连间隔 5 秒 */
@@ -111,12 +112,12 @@ do_ssh_reconnect(gpointer user_data)
     
     if (!self->auto_reconnect) return G_SOURCE_REMOVE;
     
-    terminal_tab_append_text(TERMINAL_TAB(self), "[自动重连] 正在尝试重新连接...\n");
+    terminal_tab_append_text(TERMINAL_TAB(self), _("[Auto reconnect] Attempting to reconnect...\n"));
     
     if (!ssh_terminal_connect(TERMINAL_TAB(self))) {
         /* 连接失败，继续等待下一轮 */
         if (self->auto_reconnect && self->reconnect_source_id == 0) {
-            char *msg = g_strdup_printf("[自动重连] 连接失败，%d 秒后重试...\n",
+            char *msg = g_strdup_printf(_("[Auto reconnect] Connection failed, retrying in %d seconds...\n"),
                                         RECONNECT_INTERVAL_MS / 1000);
             terminal_tab_append_text(TERMINAL_TAB(self), msg);
             g_free(msg);
@@ -135,9 +136,9 @@ on_data_available(gpointer user_data)
     if (!self->client || !ssh_client_is_connected(self->client)) {
         /* 如果连接断开，停止定时器 */
         self->read_source_id = 0;
-        terminal_tab_append_text(TERMINAL_TAB(self), "\n连接已断开 (EOF)\n");
+        terminal_tab_append_text(TERMINAL_TAB(self), _("\nConnection closed (EOF)\n"));
         if (self->auto_reconnect && self->reconnect_source_id == 0) {
-            char *msg = g_strdup_printf("[自动重连] 将在 %d 秒后重试...\n",
+            char *msg = g_strdup_printf(_("[Auto reconnect] Retrying in %d seconds...\n"),
                                         RECONNECT_INTERVAL_MS / 1000);
             terminal_tab_append_text(TERMINAL_TAB(self), msg);
             g_free(msg);
@@ -150,7 +151,7 @@ on_data_available(gpointer user_data)
     gssize len = ssh_client_read(self->client, buffer, sizeof(buffer));
     
     if (len > 0) {
-        g_debug("SSH收到数据: len=%zd", len);
+        g_debug("SSH received data: len=%zd", len);
         terminal_tab_append_data(TERMINAL_TAB(self), buffer, len, FALSE);
     }
     
@@ -290,7 +291,7 @@ show_password_retry_dialog(SSHTerminal *self)
     GtkWindow *window = GTK_WINDOW(gtk_widget_get_native(GTK_WIDGET(self)));
     
     GtkWidget *dialog = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(dialog), "身份验证失败");
+    gtk_window_set_title(GTK_WINDOW(dialog), _("Authentication Failed"));
     gtk_window_set_transient_for(GTK_WINDOW(dialog), window);
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
     gtk_window_set_default_size(GTK_WINDOW(dialog), 300, -1);
@@ -301,7 +302,7 @@ show_password_retry_dialog(SSHTerminal *self)
     gtk_widget_set_margin_top(box, 20);
     gtk_widget_set_margin_bottom(box, 20);
     
-    char *label_text = g_strdup_printf("SSH登录失败: %s@%s\n请输入新密码:", 
+    char *label_text = g_strdup_printf(_("SSH login failed: %s@%s\nEnter a new password:"),
                                        self->config->username, self->config->hostname);
     GtkWidget *label = gtk_label_new(label_text);
     g_free(label_text);
@@ -320,11 +321,11 @@ show_password_retry_dialog(SSHTerminal *self)
     data->entry = entry;
     data->dialog = dialog;
     
-    GtkWidget *cancel = gtk_button_new_with_label("取消");
+    GtkWidget *cancel = gtk_button_new_with_label(_("Cancel"));
     g_signal_connect(cancel, "clicked", G_CALLBACK(on_retry_cancel), data);
     gtk_box_append(GTK_BOX(btn_box), cancel);
     
-    GtkWidget *ok = gtk_button_new_with_label("确定");
+    GtkWidget *ok = gtk_button_new_with_label(_("OK"));
     gtk_widget_add_css_class(ok, "suggested-action");
     g_signal_connect(ok, "clicked", G_CALLBACK(on_retry_response), data);
     gtk_box_append(GTK_BOX(btn_box), ok);
@@ -345,10 +346,10 @@ ssh_terminal_connect(TerminalTab *tab)
     /* 主动连接时启用自动重连 */
     self->auto_reconnect = TRUE;
     
-    terminal_tab_append_text(tab, "正在连接 SSH 服务器...\n");
+    terminal_tab_append_text(tab, _("Connecting to SSH server...\n"));
     
     if (!ssh_client_connect(self->client, self->config, &error)) {
-        char *err_msg = g_strdup_printf("SSH连接失败: %s\n", error ? error->message : "未知错误");
+        char *err_msg = g_strdup_printf(_("SSH connection failed: %s\n"), error ? error->message : _("Unknown error"));
         terminal_tab_append_text(tab, err_msg);
         g_free(err_msg);
         
@@ -366,7 +367,7 @@ ssh_terminal_connect(TerminalTab *tab)
     /* 连接成功，尝试更新保存的密码 */
     update_saved_password(self);
     
-    char *info = g_strdup_printf("已连接到 %s:%d\n",
+    char *info = g_strdup_printf(_("Connected to %s:%d\n"),
                                   self->config->hostname,
                                   self->config->port);
     terminal_tab_append_text(tab, info);
@@ -399,7 +400,7 @@ ssh_terminal_disconnect(TerminalTab *tab)
     
     if (self->client && ssh_client_is_connected(self->client)) {
         ssh_client_disconnect(self->client);
-        terminal_tab_append_text(tab, "\n已断开连接\n");
+        terminal_tab_append_text(tab, _("\nDisconnected\n"));
     }
 }
 

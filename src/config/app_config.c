@@ -4,11 +4,13 @@
  */
 
 #include "app_config.h"
+#include "../i18n.h"
 #include <json-glib/json-glib.h>
 #include <string.h>
 
 struct _AppConfig {
     char *config_path;
+    char *ui_language;
     
     /* 串口模板 */
     SerialTemplate serial_template;
@@ -50,6 +52,27 @@ struct _AppConfig {
     GPtrArray *keyword_alerts;
 };
 
+static void
+sanitize_serial_template(SerialTemplate *tmpl)
+{
+    if (!tmpl) return;
+
+    if (tmpl->baud_rate <= 0) tmpl->baud_rate = 115200;
+    tmpl->data_bits = CLAMP(tmpl->data_bits, 5, 8);
+    tmpl->parity = CLAMP(tmpl->parity, 0, 4);
+    tmpl->stop_bits = (tmpl->stop_bits == 2) ? 2 : 1;
+    tmpl->flow_control = CLAMP(tmpl->flow_control, 0, 2);
+    tmpl->read_buffer = MAX(tmpl->read_buffer, 256);
+    tmpl->write_buffer = MAX(tmpl->write_buffer, 256);
+    tmpl->read_timeout = MAX(tmpl->read_timeout, 0);
+    tmpl->write_timeout = MAX(tmpl->write_timeout, 0);
+
+    if (!tmpl->encoding || tmpl->encoding[0] == '\0') {
+        g_free(tmpl->encoding);
+        tmpl->encoding = g_strdup("UTF-8");
+    }
+}
+
 static char *
 get_config_path(void)
 {
@@ -62,25 +85,29 @@ get_config_path(void)
     return path;
 }
 
+static void
+sanitize_ui_language(AppConfig *config)
+{
+    if (!config) return;
+
+    if (!config->ui_language || config->ui_language[0] == '\0') {
+        g_clear_pointer(&config->ui_language, g_free);
+        config->ui_language = g_strdup("system");
+    }
+}
+
 AppConfig *
 app_config_new(void)
 {
     AppConfig *config = g_new0(AppConfig, 1);
     config->config_path = get_config_path();
+    config->ui_language = g_strdup("system");
     
-    /* 串口模板默认值 */
-    config->serial_template.baud_rate = 115200;
-    config->serial_template.data_bits = 8;
-    config->serial_template.parity = 0;
-    config->serial_template.stop_bits = 1;
-    config->serial_template.flow_control = 0;
-    config->serial_template.encoding = g_strdup("UTF-8");
-    config->serial_template.enable_dtr = FALSE;
-    config->serial_template.enable_rts = FALSE;
     config->serial_template.read_buffer = 4096;
     config->serial_template.write_buffer = 4096;
     config->serial_template.read_timeout = 500;
     config->serial_template.write_timeout = 500;
+    sanitize_serial_template(&config->serial_template);
     
     /* 外观默认值 */
     config->font = g_strdup("Monospace 12");
@@ -97,15 +124,6 @@ app_config_new(void)
     /* 光标默认值 */
     config->cursor_shape = 0; /* block */
     config->cursor_blink = TRUE;
-    
-    /* 日志默认值 */
-    config->auto_log = FALSE;
-    char *docs_dir = g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS);
-    if (docs_dir) {
-        config->log_dir = g_build_filename(docs_dir, "MyTerminal", "Logs", NULL);
-    } else {
-        config->log_dir = g_build_filename(g_get_home_dir(), "MyTerminal_Logs", NULL);
-    }
     
     /* 终端尺寸默认值 */
     config->terminal_rows = 24;
@@ -136,6 +154,7 @@ app_config_free(AppConfig *config)
 {
     if (config) {
         g_free(config->config_path);
+        g_free(config->ui_language);
         g_free(config->serial_template.encoding);
         g_free(config->font);
         g_free(config->theme);
@@ -173,7 +192,7 @@ app_config_load(AppConfig *config)
     GError *error = NULL;
     
     if (!json_parser_load_from_file(parser, config->config_path, &error)) {
-        g_warning("加载配置失败: %s", error->message);
+        g_warning("Failed to load configuration: %s", error->message);
         g_error_free(error);
         g_object_unref(parser);
         return FALSE;
@@ -186,6 +205,16 @@ app_config_load(AppConfig *config)
     }
     
     JsonObject *obj = json_node_get_object(root);
+
+    if (json_object_has_member(obj, "ui")) {
+        JsonObject *ui = json_object_get_object_member(obj, "ui");
+
+        if (json_object_has_member(ui, "language")) {
+            g_free(config->ui_language);
+            config->ui_language = g_strdup(json_object_get_string_member(ui, "language"));
+            sanitize_ui_language(config);
+        }
+    }
     
     /* 读取串口模板 */
     if (json_object_has_member(obj, "serial_template")) {
@@ -217,6 +246,7 @@ app_config_load(AppConfig *config)
             config->serial_template.read_timeout = json_object_get_int_member(tmpl, "read_timeout");
         if (json_object_has_member(tmpl, "write_timeout"))
             config->serial_template.write_timeout = json_object_get_int_member(tmpl, "write_timeout");
+        sanitize_serial_template(&config->serial_template);
     }
     
     /* 读取外观设置 */
@@ -370,6 +400,12 @@ app_config_save(AppConfig *config)
     JsonBuilder *builder = json_builder_new();
     
     json_builder_begin_object(builder);
+
+    json_builder_set_member_name(builder, "ui");
+    json_builder_begin_object(builder);
+    json_builder_set_member_name(builder, "language");
+    json_builder_add_string_value(builder, config->ui_language ? config->ui_language : "system");
+    json_builder_end_object(builder);
     
     /* 串口模板 */
     json_builder_set_member_name(builder, "serial_template");
@@ -517,7 +553,7 @@ app_config_save(AppConfig *config)
     gboolean result = json_generator_to_file(generator, config->config_path, &error);
     
     if (!result) {
-        g_warning("保存配置失败: %s", error->message);
+        g_warning("Failed to save configuration: %s", error->message);
         g_error_free(error);
     }
     
@@ -526,6 +562,22 @@ app_config_save(AppConfig *config)
     g_object_unref(builder);
     
     return result;
+}
+
+const char *
+app_config_get_ui_language(AppConfig *config)
+{
+    return config ? config->ui_language : "system";
+}
+
+void
+app_config_set_ui_language(AppConfig *config, const char *language)
+{
+    if (!config) return;
+
+    g_free(config->ui_language);
+    config->ui_language = g_strdup(language);
+    sanitize_ui_language(config);
 }
 
 /* 串口模板 Getter/Setter */
@@ -550,6 +602,7 @@ void app_config_set_serial_template(AppConfig *config, const SerialTemplate *tmp
     config->serial_template.write_buffer = tmpl->write_buffer;
     config->serial_template.read_timeout = tmpl->read_timeout;
     config->serial_template.write_timeout = tmpl->write_timeout;
+    sanitize_serial_template(&config->serial_template);
 }
 
 /* 外观 Getter/Setter */

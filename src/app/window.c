@@ -14,6 +14,7 @@
 #include "../ui/dialogs/forward_dialog.h"
 #include "../ui/dialogs/settings_dialog.h"
 #include "../ui/session_sidebar.h"
+#include "../connection/serial_port.h"
 #include "../terminal/serial_terminal.h"
 #include "../terminal/ssh_terminal.h"
 #include "../terminal/net_terminal.h"
@@ -25,13 +26,16 @@
 #include "../ui/multi_exec_bar.h"
 #include "../ui/sftp_panel.h"
 #include "../ui/dialogs/tunnel_dialog.h"
+#include "../i18n.h"
+
+#include <glib/gstdio.h>
 
 /* 辅助函数：显示单按钮提示框 */
 static void
 show_info_dialog(GtkWidget *parent, const char *heading, const char *body)
 {
     AdwDialog *dlg = adw_alert_dialog_new(heading, body);
-    adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dlg), "ok", "确定");
+    adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dlg), "ok", _("OK"));
     adw_dialog_present(dlg, parent);
 }
 
@@ -39,7 +43,7 @@ static void
 show_error_dialog(GtkWidget *parent, const char *heading, const char *body)
 {
     AdwDialog *dlg = adw_alert_dialog_new(heading, body);
-    adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dlg), "ok", "确定");
+    adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dlg), "ok", _("OK"));
     adw_alert_dialog_set_default_response(ADW_ALERT_DIALOG(dlg), "ok");
     adw_dialog_present(dlg, parent);
 }
@@ -65,9 +69,255 @@ struct _MyTerminalWindow {
 
     /* 状态栏字节计数定时器 */
     guint stats_timer_id;
+
+    /* 串口自动打开 */
+    guint serial_scan_timer_id;
+    GHashTable *known_serial_ports;
 };
 
 G_DEFINE_TYPE(MyTerminalWindow, my_terminal_window, ADW_TYPE_APPLICATION_WINDOW)
+
+#define SERIAL_SCAN_INTERVAL_MS 2000
+
+static gboolean on_serial_scan_timer(gpointer user_data);
+
+static int
+get_monitor_width_for_window(GtkWindow *window)
+{
+    GdkDisplay *display = gtk_widget_get_display(GTK_WIDGET(window));
+    GdkMonitor *monitor = NULL;
+    gboolean owns_monitor_ref = FALSE;
+
+    if (display && GTK_IS_NATIVE(window)) {
+        GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+        if (surface) {
+            monitor = gdk_display_get_monitor_at_surface(display, surface);
+        }
+    }
+
+    if (!monitor && display) {
+        GListModel *monitors = gdk_display_get_monitors(display);
+        if (monitors && g_list_model_get_n_items(monitors) > 0) {
+            monitor = GDK_MONITOR(g_list_model_get_item(monitors, 0));
+            owns_monitor_ref = (monitor != NULL);
+        }
+    }
+
+    if (!GDK_IS_MONITOR(monitor)) return 1024;
+
+    GdkRectangle geometry;
+    gdk_monitor_get_geometry(monitor, &geometry);
+
+    if (owns_monitor_ref) {
+        g_object_unref(monitor);
+    }
+
+    return geometry.width;
+}
+
+static gboolean
+window_should_use_compact_sidebar(MyTerminalWindow *self)
+{
+    return get_monitor_width_for_window(GTK_WINDOW(self)) <= 800;
+}
+
+static gboolean
+serial_port_should_auto_open(const char *port_name)
+{
+    if (!port_name) return FALSE;
+
+    return g_str_has_prefix(port_name, "/dev/ttyUSB") ||
+           g_str_has_prefix(port_name, "/dev/ttyACM") ||
+           g_str_has_prefix(port_name, "/dev/ttyAMA") ||
+           g_str_has_prefix(port_name, "/dev/ttyTHS");
+}
+
+static gboolean
+serial_port_has_rw_access(const char *port_name)
+{
+    if (!port_name) return FALSE;
+    return g_access(port_name, R_OK | W_OK) == 0;
+}
+
+static SerialConfig *
+serial_config_from_template(AppConfig *app_cfg, const char *port_name)
+{
+    if (!app_cfg || !port_name) return NULL;
+
+    SerialTemplate *tmpl = app_config_get_serial_template(app_cfg);
+    if (!tmpl) return NULL;
+
+    SerialConfig *config = serial_config_new();
+    config->port_name = g_strdup(port_name);
+    config->baud_rate = tmpl->baud_rate;
+    config->data_bits = tmpl->data_bits;
+    config->parity = tmpl->parity;
+    config->stop_bits = tmpl->stop_bits;
+    config->flow_control = tmpl->flow_control;
+    g_free(config->encoding);
+    config->encoding = g_strdup(tmpl->encoding);
+    config->enable_dtr = tmpl->enable_dtr;
+    config->enable_rts = tmpl->enable_rts;
+    config->read_buffer_size = tmpl->read_buffer;
+    config->write_buffer_size = tmpl->write_buffer;
+    config->read_timeout = tmpl->read_timeout;
+    config->write_timeout = tmpl->write_timeout;
+
+    return config;
+}
+
+static void
+auto_open_serial_port(MyTerminalWindow *self, const char *port_name, gboolean announce)
+{
+    if (!self || !port_name) return;
+
+    TabManager *tm = TAB_MANAGER(self->tab_manager);
+    if (tab_manager_find_tab_by_connection_id(tm, port_name)) {
+        return;
+    }
+
+    if (!serial_port_has_rw_access(port_name)) {
+        char *msg = g_strdup_printf(_("Detected serial port %s, but the current user does not have read/write permission"), port_name);
+        my_terminal_window_show_toast(self, msg);
+        g_free(msg);
+        return;
+    }
+
+    GtkApplication *app = gtk_window_get_application(GTK_WINDOW(self));
+    if (!app || !MY_TERMINAL_IS_APP(app)) return;
+
+    AppConfig *app_cfg = my_terminal_app_get_config(MY_TERMINAL_APP(app));
+    SerialConfig *config = serial_config_from_template(app_cfg, port_name);
+    if (!config) return;
+
+    my_terminal_window_add_serial_tab(self, config);
+
+    if (announce) {
+        char *msg = g_strdup_printf(_("Detected new serial port %s and opened it using saved parameters"), port_name);
+        my_terminal_window_show_toast(self, msg);
+        g_free(msg);
+    }
+
+    serial_config_free(config);
+}
+
+static void
+sync_serial_ports(MyTerminalWindow *self, gboolean announce_new_ports)
+{
+    if (!self || !self->known_serial_ports) return;
+
+    char **ports = serial_port_list();
+    GHashTable *current_ports = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+
+    if (ports) {
+        for (int i = 0; ports[i] != NULL; i++) {
+            const char *port_name = ports[i];
+
+            if (!serial_port_should_auto_open(port_name)) {
+                continue;
+            }
+
+            g_hash_table_add(current_ports, g_strdup(port_name));
+
+            if (!g_hash_table_contains(self->known_serial_ports, port_name)) {
+                auto_open_serial_port(self, port_name, announce_new_ports);
+            }
+        }
+
+        g_strfreev(ports);
+    }
+
+    g_hash_table_destroy(self->known_serial_ports);
+    self->known_serial_ports = current_ports;
+}
+
+static gboolean
+on_serial_scan_timer(gpointer user_data)
+{
+    MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
+    sync_serial_ports(self, TRUE);
+    return G_SOURCE_CONTINUE;
+}
+
+void
+my_terminal_window_refresh_ui(MyTerminalWindow *self)
+{
+    if (!self) return;
+
+    if (self->header_bar) {
+        GtkWidget *title_widget = adw_header_bar_get_title_widget(ADW_HEADER_BAR(self->header_bar));
+        if (title_widget) {
+            GtkWidget *new_title = adw_window_title_new(_("MyTerminal"), _("Multi-protocol terminal workspace"));
+            adw_header_bar_set_title_widget(ADW_HEADER_BAR(self->header_bar), new_title);
+            gtk_widget_set_visible(new_title, TRUE);
+        }
+    }
+
+    if (self->menubar_model) {
+        g_clear_object(&self->menubar_model);
+    }
+
+    self->menubar_model = menubar_create_model();
+    GtkWidget *menubar = gtk_popover_menu_bar_new_from_model(self->menubar_model);
+    if (self->main_box) {
+        GtkWidget *existing_menubar = NULL;
+        GtkWidget *child = gtk_widget_get_first_child(self->main_box);
+        while (child) {
+            if (GTK_IS_POPOVER_MENU_BAR(child)) {
+                existing_menubar = child;
+                break;
+            }
+            child = gtk_widget_get_next_sibling(child);
+        }
+
+        if (existing_menubar) {
+            gtk_box_remove(GTK_BOX(self->main_box), existing_menubar);
+        }
+
+        gtk_box_insert_child_after(GTK_BOX(self->main_box), menubar, self->header_bar);
+    }
+    gtk_widget_set_visible(menubar, TRUE);
+
+    if (self->sidebar_toggle) {
+        GtkWidget *btn_content = adw_button_content_new();
+        adw_button_content_set_icon_name(ADW_BUTTON_CONTENT(btn_content), "sidebar-show-symbolic");
+        adw_button_content_set_label(ADW_BUTTON_CONTENT(btn_content), _("Sessions"));
+        gtk_button_set_child(GTK_BUTTON(self->sidebar_toggle), btn_content);
+    }
+
+    if (self->session_sidebar) {
+        session_sidebar_refresh_ui(SESSION_SIDEBAR(self->session_sidebar));
+    }
+
+    if (self->statusbar) {
+        statusbar_refresh_texts(MY_TERMINAL_STATUSBAR(self->statusbar));
+    }
+
+    if (self->multi_exec_bar) {
+        multi_exec_bar_refresh_ui(MULTI_EXEC_BAR(self->multi_exec_bar));
+    }
+
+    if (self->tab_manager) {
+        TabManager *tm = TAB_MANAGER(self->tab_manager);
+        AdwTabView *view = tab_manager_get_view(tm);
+        if (view) {
+            int n_pages = adw_tab_view_get_n_pages(view);
+            for (int i = 0; i < n_pages; i++) {
+                AdwTabPage *page = adw_tab_view_get_nth_page(view, i);
+                if (!page) {
+                    continue;
+                }
+
+                GtkWidget *child = adw_tab_page_get_child(page);
+                if (child && g_object_get_data(G_OBJECT(child), "myterminal-welcome-page")) {
+                    welcome_page_refresh_ui(child);
+                    adw_tab_page_set_title(page, _("Welcome"));
+                    break;
+                }
+            }
+        }
+    }
+}
 
 /* 侧边栏切换按钮回调 */
 static void
@@ -76,6 +326,14 @@ on_sidebar_toggle_clicked(GtkToggleButton *button, gpointer user_data)
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
     gboolean active = gtk_toggle_button_get_active(button);
     gtk_widget_set_visible(self->session_sidebar, active);
+
+    if (active) {
+        int sidebar_width = 140;
+        gtk_widget_get_size_request(self->session_sidebar, &sidebar_width, NULL);
+        gtk_paned_set_position(GTK_PANED(self->paned), sidebar_width + 8);
+    } else {
+        gtk_paned_set_position(GTK_PANED(self->paned), 0);
+    }
 }
 
 /* 动作回调 - 新建串口连接 */
@@ -190,14 +448,6 @@ alert_log_activated(GSimpleAction *action G_GNUC_UNUSED,
     show_alert_log_dialog(GTK_WINDOW(self));
 }
 
-/* 发送文件进度回调 */
-static void
-on_file_transfer_progress(gsize bytes_sent, gsize total_bytes, gpointer user_data G_GNUC_UNUSED)
-{
-    /* TODO: 更新状态栏进度 */
-    g_debug("发送进度: %lu / %lu", bytes_sent, total_bytes);
-}
-
 /* 原始数据发送适配器 */
 static void
 send_data_adapter(const guint8 *data, gsize len, gpointer user_data)
@@ -217,28 +467,30 @@ on_send_file_open_cb(GObject *source, GAsyncResult *result, gpointer user_data)
     GFile *file = gtk_file_dialog_open_finish(dialog, result, &error);
     if (!file) {
         if (!g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED))
-            g_warning("文件选择错误: %s", error ? error->message : "未知");
+            g_warning("File selection error: %s", error ? error->message : "Unknown");
         g_clear_error(&error);
+        g_object_unref(tab);
         return;
     }
     
     char *filepath = g_file_get_path(file);
     g_object_unref(file);
     
-    g_message("开始发送文件 (ZMODEM): %s", filepath);
+    g_message("Starting file transfer (ZMODEM): %s", filepath);
     
     FileTransferState *state = file_transfer_start_send_zmodem(filepath, send_data_adapter, tab, &error);
     if (!state) {
-        char *body = g_strdup_printf("发送失败: %s", error ? error->message : "未知错误");
-        show_error_dialog(GTK_WIDGET(tab), "错误", body);
+        char *body = g_strdup_printf(_("Send failed: %s"), error ? error->message : _("Unknown error"));
+        show_error_dialog(GTK_WIDGET(tab), _("Error"), body);
         g_free(body);
         g_clear_error(&error);
     } else {
         terminal_tab_set_file_transfer_state(tab, state);
-        show_info_dialog(GTK_WIDGET(tab), "提示", "ZMODEM 发送已启动，请等待传输完成...");
+        show_info_dialog(GTK_WIDGET(tab), _("Notice"), _("ZMODEM transfer started. Please wait for it to finish."));
     }
     
     g_free(filepath);
+    g_object_unref(tab);
 }
 
 /* 动作回调 - 发送文件 */
@@ -251,15 +503,15 @@ send_file_activated(GSimpleAction *action G_GNUC_UNUSED,
     GtkWidget *tab = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
     
     if (!tab || !TERMINAL_IS_TAB(tab)) {
-        show_info_dialog(GTK_WIDGET(self), "提示", "请先选择一个终端Tab");
+        show_info_dialog(GTK_WIDGET(self), _("Notice"), _("Please select a terminal tab first."));
         return;
     }
     
     /* 使用 GtkFileDialog (GTK 4.10+) */
     GtkFileDialog *chooser = gtk_file_dialog_new();
-    gtk_file_dialog_set_title(chooser, "选择要发送的文件");
+    gtk_file_dialog_set_title(chooser, _("Select a File to Send"));
     gtk_file_dialog_set_modal(chooser, TRUE);
-    gtk_file_dialog_open(chooser, GTK_WINDOW(self), NULL, on_send_file_open_cb, tab);
+    gtk_file_dialog_open(chooser, GTK_WINDOW(self), NULL, on_send_file_open_cb, g_object_ref(tab));
     g_object_unref(chooser);
 }
 
@@ -286,13 +538,13 @@ split_horizontal_activated(GSimpleAction *action G_GNUC_UNUSED,
         
         /* 如果是SSH终端，提示用户 */
         if (SSH_IS_TERMINAL(current_tab)) {
-            show_info_dialog(GTK_WIDGET(self), "提示",
-                "分屏功能暂不支持SSH终端。\n请使用 文件→连接SSH 创建新标签页");
+            show_info_dialog(GTK_WIDGET(self), _("Notice"),
+                _("Split view does not currently support SSH terminals.\nUse File -> Connect to SSH Server to open a new tab."));
             return;
         }
         
-        show_info_dialog(GTK_WIDGET(self), "提示",
-            "水平分屏: 请使用新标签页并排窗口显示。\n提示: 您可以拖动标签页到独立窗口实现分屏效果");
+        show_info_dialog(GTK_WIDGET(self), _("Notice"),
+            _("Horizontal split is not available for this view.\nTip: drag a tab into a separate window to place terminals side by side."));
         return;
     }
     
@@ -319,13 +571,13 @@ split_vertical_activated(GSimpleAction *action G_GNUC_UNUSED,
     if (!parent || !GTK_IS_PANED(parent)) {
         /* 如果是SSH终端，提示用户 */
         if (SSH_IS_TERMINAL(current_tab)) {
-            show_info_dialog(GTK_WIDGET(self), "提示",
-                "分屏功能暂不支持SSH终端。\n请使用 文件→连接SSH 创建新标签页");
+            show_info_dialog(GTK_WIDGET(self), _("Notice"),
+                _("Split view does not currently support SSH terminals.\nUse File -> Connect to SSH Server to open a new tab."));
             return;
         }
         
-        show_info_dialog(GTK_WIDGET(self), "提示",
-            "垂直分屏: 请使用新标签页上下窗口显示。\n提示: 您可以拖动标签页到独立窗口实现分屏效果");
+        show_info_dialog(GTK_WIDGET(self), _("Notice"),
+            _("Vertical split is not available for this view.\nTip: drag a tab into a separate window to stack terminals separately."));
         return;
     }
     
@@ -382,7 +634,7 @@ toggle_sftp_activated(GSimpleAction *action G_GNUC_UNUSED,
     /* 获取当前SSH终端的session */
     GtkWidget *current_page = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
     if (!current_page || !SSH_IS_TERMINAL(current_page)) {
-        show_info_dialog(GTK_WIDGET(self), "提示", "请先连接SSH服务器后再使用SFTP功能");
+        show_info_dialog(GTK_WIDGET(self), _("Notice"), _("Connect to an SSH server before using SFTP."));
         return;
     }
     
@@ -417,8 +669,8 @@ toggle_sftp_activated(GSimpleAction *action G_GNUC_UNUSED,
             g_warning("SFTP connect failed: %s", error ? error->message : "Unknown");
             
             /* 显示错误对话框 */
-            char *err_body = g_strdup_printf("SFTP连接失败: %s", error ? error->message : "未知错误");
-            show_error_dialog(GTK_WIDGET(self), "错误", err_body);
+            char *err_body = g_strdup_printf(_("SFTP connection failed: %s"), error ? error->message : _("Unknown error"));
+            show_error_dialog(GTK_WIDGET(self), _("Error"), err_body);
             g_free(err_body);
             g_clear_error(&error);
             return;
@@ -439,7 +691,7 @@ ssh_tunnel_activated(GSimpleAction *action G_GNUC_UNUSED,
     /* 获取当前SSH终端的session */
     GtkWidget *current_page = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
     if (!current_page || !SSH_IS_TERMINAL(current_page)) {
-        show_info_dialog(GTK_WIDGET(self), "提示", "请先连接SSH服务器后再使用端口转发功能");
+        show_info_dialog(GTK_WIDGET(self), _("Notice"), _("Connect to an SSH server before using port forwarding."));
         return;
     }
     
@@ -469,7 +721,7 @@ log_settings_finish(GObject *source_object, GAsyncResult *res, gpointer user_dat
         if (config) {
             app_config_set_log_save_path(config, path);
             app_config_save(config);
-            my_terminal_window_show_toast(self, "日志保存路径已更新");
+            my_terminal_window_show_toast(self, _("Log save path updated"));
         }
         
         g_free(path);
@@ -480,6 +732,8 @@ log_settings_finish(GObject *source_object, GAsyncResult *res, gpointer user_dat
             if (error) g_error_free(error);
         }
     }
+
+    g_object_unref(self);
 }
 
 static void
@@ -490,12 +744,12 @@ log_settings_activated(GSimpleAction *action G_GNUC_UNUSED,
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
     
     GtkFileDialog *dialog = gtk_file_dialog_new();
-    gtk_file_dialog_set_title(dialog, "选择日志保存目录");
+    gtk_file_dialog_set_title(dialog, _("Select Log Directory"));
     
     /* 尝试显示当前路径 */
     /* 由于GtkFileDialog API限制，无法直接预设路径为GFile without custom handling, keeping it simple for now */
     
-    gtk_file_dialog_select_folder(dialog, GTK_WINDOW(self), NULL, log_settings_finish, self);
+    gtk_file_dialog_select_folder(dialog, GTK_WINDOW(self), NULL, log_settings_finish, g_object_ref(self));
     g_object_unref(dialog);
 }
 
@@ -504,8 +758,12 @@ static gboolean on_stats_timer(gpointer user_data);
 static void
 my_terminal_window_init(MyTerminalWindow *self)
 {
+    self->stats_timer_id = 0;
+    self->serial_scan_timer_id = 0;
+    self->known_serial_ports = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+
     /* 设置窗口属性 */
-    gtk_window_set_title(GTK_WINDOW(self), "串口终端主程序");
+    gtk_window_set_title(GTK_WINDOW(self), _("MyTerminal"));
     gtk_window_set_default_size(GTK_WINDOW(self), 1024, 768);
     
     /* 注册窗口动作 */
@@ -544,7 +802,7 @@ my_terminal_window_init(MyTerminalWindow *self)
     adw_header_bar_set_show_title(ADW_HEADER_BAR(self->header_bar), TRUE);
     
     /* 标题 */
-    GtkWidget *title_widget = adw_window_title_new("串口终端主程序", "多功能终端工具");
+    GtkWidget *title_widget = adw_window_title_new(_("MyTerminal"), _("Multi-protocol terminal workspace"));
     adw_header_bar_set_title_widget(ADW_HEADER_BAR(self->header_bar), title_widget);
     
     /* 侧边栏切换按钮 */
@@ -552,10 +810,10 @@ my_terminal_window_init(MyTerminalWindow *self)
     
     GtkWidget *btn_content = adw_button_content_new();
     adw_button_content_set_icon_name(ADW_BUTTON_CONTENT(btn_content), "sidebar-show-symbolic");
-    adw_button_content_set_label(ADW_BUTTON_CONTENT(btn_content), "会话列表");
+    adw_button_content_set_label(ADW_BUTTON_CONTENT(btn_content), _("Sessions"));
     gtk_button_set_child(GTK_BUTTON(self->sidebar_toggle), btn_content);
     
-    gtk_widget_set_tooltip_text(self->sidebar_toggle, "显示/隐藏会话侧边栏");
+    gtk_widget_set_tooltip_text(self->sidebar_toggle, _("Show or hide the session sidebar"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(self->sidebar_toggle), TRUE);
     g_signal_connect(self->sidebar_toggle, "toggled", G_CALLBACK(on_sidebar_toggle_clicked), self);
     adw_header_bar_pack_start(ADW_HEADER_BAR(self->header_bar), self->sidebar_toggle);
@@ -576,8 +834,16 @@ my_terminal_window_init(MyTerminalWindow *self)
     /* 会话侧边栏 (左侧) */
     self->session_sidebar = session_sidebar_new(GTK_WINDOW(self));
     gtk_paned_set_start_child(GTK_PANED(self->paned), self->session_sidebar);
-    gtk_paned_set_shrink_start_child(GTK_PANED(self->paned), TRUE);
+    gtk_paned_set_shrink_start_child(GTK_PANED(self->paned), FALSE);
     gtk_paned_set_resize_start_child(GTK_PANED(self->paned), FALSE);
+    
+    int sidebar_width = 180;
+    gtk_widget_get_size_request(self->session_sidebar, &sidebar_width, NULL);
+    gtk_paned_set_position(GTK_PANED(self->paned), sidebar_width + 8);
+
+    if (window_should_use_compact_sidebar(self)) {
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(self->sidebar_toggle), FALSE);
+    }
     
     /* 内容区域 (右侧) */
     self->content_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -610,10 +876,14 @@ my_terminal_window_init(MyTerminalWindow *self)
     
     /* 添加欢迎页面 */
     GtkWidget *welcome = welcome_page_new();
-    tab_manager_add_tab(TAB_MANAGER(self->tab_manager), welcome, "欢迎", FALSE);
+    tab_manager_add_tab(TAB_MANAGER(self->tab_manager), welcome, _("Welcome"), FALSE);
 
     /* 状态栏字节计数定时器 (每 500ms 刷新一次) */
     self->stats_timer_id = g_timeout_add(500, on_stats_timer, self);
+
+    /* 启动时自动打开当前已存在的串口，随后持续监测新插入串口 */
+    sync_serial_ports(self, FALSE);
+    self->serial_scan_timer_id = g_timeout_add(SERIAL_SCAN_INTERVAL_MS, on_serial_scan_timer, self);
 }
 
 static gboolean
@@ -640,6 +910,16 @@ my_terminal_window_dispose(GObject *object)
         self->stats_timer_id = 0;
     }
 
+    if (self->serial_scan_timer_id) {
+        g_source_remove(self->serial_scan_timer_id);
+        self->serial_scan_timer_id = 0;
+    }
+
+    if (self->known_serial_ports) {
+        g_hash_table_destroy(self->known_serial_ports);
+        self->known_serial_ports = NULL;
+    }
+
     g_clear_object(&self->menubar_model);
     
     G_OBJECT_CLASS(my_terminal_window_parent_class)->dispose(object);
@@ -664,8 +944,15 @@ my_terminal_window_new(MyTerminalApp *app)
 void
 my_terminal_window_add_serial_tab(MyTerminalWindow *self, SerialConfig *config)
 {
+    GtkWidget *existing_tab = tab_manager_find_tab_by_connection_id(TAB_MANAGER(self->tab_manager),
+                                                                    config ? config->port_name : NULL);
+    if (existing_tab) {
+        tab_manager_switch_to_tab(TAB_MANAGER(self->tab_manager), existing_tab);
+        return;
+    }
+
     GtkWidget *terminal = serial_terminal_new(config);
-    char *title = g_strdup_printf("%s", config->port_name ? config->port_name : "串口");
+    char *title = config->port_name ? g_path_get_basename(config->port_name) : g_strdup(_("Serial"));
     tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
     g_free(title);
     
@@ -692,7 +979,7 @@ my_terminal_window_add_serial_tab(MyTerminalWindow *self, SerialConfig *config)
     /* 更新状态栏 */
     char *info = g_strdup_printf("%s %d 8N1", config->port_name, config->baud_rate);
     statusbar_set_connection_info(MY_TERMINAL_STATUSBAR(self->statusbar), info);
-    statusbar_set_status(MY_TERMINAL_STATUSBAR(self->statusbar), "已连接");
+    statusbar_set_status(MY_TERMINAL_STATUSBAR(self->statusbar), STATUSBAR_STATUS_CONNECTED);
     g_free(info);
 }
 
@@ -810,7 +1097,7 @@ void
 my_terminal_window_show_welcome(MyTerminalWindow *self)
 {
     GtkWidget *welcome = welcome_page_new();
-    tab_manager_add_tab(TAB_MANAGER(self->tab_manager), welcome, "欢迎", FALSE);
+    tab_manager_add_tab(TAB_MANAGER(self->tab_manager), welcome, _("Welcome"), FALSE);
 }
 
 void

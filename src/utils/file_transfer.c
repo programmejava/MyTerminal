@@ -4,6 +4,7 @@
  */
 
 #include "file_transfer.h"
+#include "../i18n.h"
 #include <gio/gio.h>
 
 #define SEND_CHUNK_SIZE 1024
@@ -99,7 +100,7 @@ file_transfer_watch_cb(GPid pid, gint status, gpointer user_data)
     
     /* 传输结束，清理资源 */
     /* 注意：这里的清理逻辑可能需要更健壮，例如通知UI传输完成 */
-    g_message("ZMODEM 进程退出，状态: %d", status);
+    g_message("ZMODEM process exited, status: %d", status);
     
     file_transfer_stop(state);
 }

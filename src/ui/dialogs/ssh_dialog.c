@@ -4,11 +4,15 @@
  */
 
 #include "ssh_dialog.h"
+#include "dialog_utils.h"
 #include <adwaita.h>
 #include "../../app/window.h"
 #include <pwd.h>
 #include <unistd.h>
 #include <json-glib/json-glib.h>
+#include "../../app/application.h"
+#include "../../config/app_config.h"
+#include "../../i18n.h"
 
 typedef struct {
     GtkWindow *parent;
@@ -60,16 +64,18 @@ on_auth_type_changed(GtkCheckButton *button G_GNUC_UNUSED, gpointer user_data)
 static void
 on_key_file_selected(GObject *source, GAsyncResult *result, gpointer user_data)
 {
-    SSHDialogData *data = (SSHDialogData *)user_data;
     GtkFileDialog *dialog = GTK_FILE_DIALOG(source);
+    GtkWidget *key_path_entry = GTK_WIDGET(user_data);
     
     GFile *file = gtk_file_dialog_open_finish(dialog, result, NULL);
     if (file) {
         char *path = g_file_get_path(file);
-        gtk_editable_set_text(GTK_EDITABLE(data->key_path_entry), path);
+        gtk_editable_set_text(GTK_EDITABLE(key_path_entry), path);
         g_free(path);
         g_object_unref(file);
     }
+
+    g_object_unref(key_path_entry);
 }
 
 static void
@@ -78,7 +84,7 @@ on_browse_key_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     SSHDialogData *data = (SSHDialogData *)user_data;
     
     GtkFileDialog *dialog = gtk_file_dialog_new();
-    gtk_file_dialog_set_title(dialog, "选择私钥文件");
+    gtk_file_dialog_set_title(dialog, _("Select Private Key File"));
     
     const char *home = g_get_home_dir();
     char *ssh_dir = g_build_filename(home, ".ssh", NULL);
@@ -87,7 +93,11 @@ on_browse_key_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     g_object_unref(initial_folder);
     g_free(ssh_dir);
     
-    gtk_file_dialog_open(dialog, GTK_WINDOW(data->parent), NULL, on_key_file_selected, data);
+    gtk_file_dialog_open(dialog,
+                         GTK_WINDOW(data->parent),
+                         NULL,
+                         on_key_file_selected,
+                         g_object_ref(data->key_path_entry));
     g_object_unref(dialog);
 }
 
@@ -98,7 +108,7 @@ on_advanced_toggle(GtkButton *button, gpointer user_data)
     SSHDialogData *data = (SSHDialogData *)user_data;
     data->advanced_visible = !data->advanced_visible;
     gtk_revealer_set_reveal_child(GTK_REVEALER(data->advanced_revealer), data->advanced_visible);
-    gtk_button_set_label(button, data->advanced_visible ? "隐藏高级设置" : "显示高级设置");
+    gtk_button_set_label(button, data->advanced_visible ? _("Hide Advanced Settings") : _("Show Advanced Settings"));
 }
 
 /* 确定按钮回调 */
@@ -108,10 +118,21 @@ on_ok_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     SSHDialogData *data = (SSHDialogData *)user_data;
     
     SSHConfig *config = ssh_config_new();
+    char *hostname = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->host_entry)));
+    char *username = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->user_entry)));
+    char *term_type = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->term_entry)));
+    g_strstrip(hostname);
+    g_strstrip(username);
+    g_strstrip(term_type);
     
-    config->hostname = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->host_entry)));
+    g_free(config->hostname);
+    config->hostname = hostname;
     config->port = atoi(gtk_editable_get_text(GTK_EDITABLE(data->port_entry)));
-    config->username = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->user_entry)));
+    g_free(config->username);
+    config->username = username;
+    if (config->port <= 0 || config->port > 65535) {
+        config->port = 22;
+    }
     
     if (gtk_check_button_get_active(GTK_CHECK_BUTTON(data->password_radio))) {
         config->auth_type = 0;
@@ -122,8 +143,19 @@ on_ok_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
         config->passphrase = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->passphrase_entry)));
     }
     
-    config->term_type = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->term_entry)));
+    g_free(config->term_type);
+    config->term_type = (term_type && term_type[0] != '\0') ? term_type : g_strdup("xterm-256color");
     config->timeout_ms = atoi(gtk_editable_get_text(GTK_EDITABLE(data->timeout_entry)));
+    if (config->timeout_ms <= 0) {
+        config->timeout_ms = 10000;
+    }
+
+    if (!config->hostname || config->hostname[0] == '\0' ||
+        !config->username || config->username[0] == '\0') {
+        ssh_config_free(config);
+        gtk_window_destroy(data->window);
+        return;
+    }
     
     /* 获取主窗口并添加SSH Tab */
     GtkApplication *app = gtk_window_get_application(data->parent);
@@ -233,26 +265,36 @@ show_ssh_dialog(GtkWindow *parent)
     
     /* 创建标准窗口 */
     data->window = GTK_WINDOW(gtk_window_new());
-    gtk_window_set_title(data->window, "SSH连接设置");
-    gtk_window_set_default_size(data->window, 480, 550);
+    gtk_window_set_title(data->window, _("SSH Connection Settings"));
     gtk_window_set_transient_for(data->window, parent);
     gtk_window_set_modal(data->window, FALSE);
     gtk_window_set_resizable(data->window, TRUE);
-    
+    dialog_utils_set_adaptive_default_size(data->window, parent, 480, 550);
+
+    GtkWidget *outer_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
+                                   GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_box_append(GTK_BOX(outer_box), scroll);
+
     GtkWidget *main_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
     gtk_widget_set_margin_start(main_box, 16);
     gtk_widget_set_margin_end(main_box, 16);
     gtk_widget_set_margin_top(main_box, 16);
     gtk_widget_set_margin_bottom(main_box, 16);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), main_box);
     
     /* 标题 */
-    GtkWidget *title = gtk_label_new("SSH连接设置");
+    GtkWidget *title = gtk_label_new(_("SSH Connection Settings"));
     gtk_widget_add_css_class(title, "title-2");
     gtk_widget_set_halign(title, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(main_box), title);
     
     /* 连接信息 */
-    GtkWidget *conn_frame = gtk_frame_new("连接信息");
+    GtkWidget *conn_frame = gtk_frame_new(_("Connection Information"));
     GtkWidget *conn_grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(conn_grid), 12);
     gtk_grid_set_row_spacing(GTK_GRID(conn_grid), 8);
@@ -261,19 +303,19 @@ show_ssh_dialog(GtkWindow *parent)
     gtk_widget_set_margin_top(conn_grid, 8);
     gtk_widget_set_margin_bottom(conn_grid, 8);
     
-    gtk_grid_attach(GTK_GRID(conn_grid), gtk_label_new("主机地址:"), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(conn_grid), gtk_label_new(_("Host:")), 0, 0, 1, 1);
     data->host_entry = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(data->host_entry), "192.168.1.1");
     gtk_widget_set_hexpand(data->host_entry, TRUE);
     gtk_grid_attach(GTK_GRID(conn_grid), data->host_entry, 1, 0, 1, 1);
     
-    gtk_grid_attach(GTK_GRID(conn_grid), gtk_label_new("端口:"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(conn_grid), gtk_label_new(_("Port:")), 0, 1, 1, 1);
     data->port_entry = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(data->port_entry), "22");
     gtk_widget_set_hexpand(data->port_entry, TRUE);
     gtk_grid_attach(GTK_GRID(conn_grid), data->port_entry, 1, 1, 1, 1);
     
-    gtk_grid_attach(GTK_GRID(conn_grid), gtk_label_new("用户名:"), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(conn_grid), gtk_label_new(_("Username:")), 0, 2, 1, 1);
     data->user_entry = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(data->user_entry), get_current_username());
     gtk_widget_set_hexpand(data->user_entry, TRUE);
@@ -283,25 +325,25 @@ show_ssh_dialog(GtkWindow *parent)
     gtk_box_append(GTK_BOX(main_box), conn_frame);
     
     /* 认证方式 */
-    GtkWidget *auth_frame = gtk_frame_new("认证方式");
+    GtkWidget *auth_frame = gtk_frame_new(_("Authentication"));
     GtkWidget *auth_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_set_margin_start(auth_box, 12);
     gtk_widget_set_margin_end(auth_box, 12);
     gtk_widget_set_margin_top(auth_box, 8);
     gtk_widget_set_margin_bottom(auth_box, 8);
     
-    data->password_radio = gtk_check_button_new_with_label("密码认证");
+    data->password_radio = gtk_check_button_new_with_label(_("Password Authentication"));
     gtk_check_button_set_active(GTK_CHECK_BUTTON(data->password_radio), TRUE);
     gtk_box_append(GTK_BOX(auth_box), data->password_radio);
     
-    data->key_radio = gtk_check_button_new_with_label("私钥认证");
+    data->key_radio = gtk_check_button_new_with_label(_("Private Key Authentication"));
     gtk_check_button_set_group(GTK_CHECK_BUTTON(data->key_radio), GTK_CHECK_BUTTON(data->password_radio));
     gtk_box_append(GTK_BOX(auth_box), data->key_radio);
     
     /* 密码输入 */
     data->password_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_margin_start(data->password_box, 24);
-    gtk_box_append(GTK_BOX(data->password_box), gtk_label_new("密码:"));
+    gtk_box_append(GTK_BOX(data->password_box), gtk_label_new(_("Password:")));
     data->password_entry = gtk_entry_new();
     gtk_entry_set_visibility(GTK_ENTRY(data->password_entry), FALSE);
     gtk_widget_set_hexpand(data->password_entry, TRUE);
@@ -314,20 +356,20 @@ show_ssh_dialog(GtkWindow *parent)
     gtk_widget_set_sensitive(data->key_box, FALSE);
     
     GtkWidget *key_path_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append(GTK_BOX(key_path_box), gtk_label_new("私钥文件:"));
+    gtk_box_append(GTK_BOX(key_path_box), gtk_label_new(_("Private Key:")));
     data->key_path_entry = gtk_entry_new();
     gtk_widget_set_hexpand(data->key_path_entry, TRUE);
     gtk_box_append(GTK_BOX(key_path_box), data->key_path_entry);
-    data->key_browse_btn = gtk_button_new_with_label("浏览...");
+    data->key_browse_btn = gtk_button_new_with_label(_("Browse..."));
     g_signal_connect(data->key_browse_btn, "clicked", G_CALLBACK(on_browse_key_clicked), data);
     gtk_box_append(GTK_BOX(key_path_box), data->key_browse_btn);
     gtk_box_append(GTK_BOX(data->key_box), key_path_box);
     
     GtkWidget *pass_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append(GTK_BOX(pass_box), gtk_label_new("私钥密码:"));
+    gtk_box_append(GTK_BOX(pass_box), gtk_label_new(_("Passphrase:")));
     data->passphrase_entry = gtk_entry_new();
     gtk_entry_set_visibility(GTK_ENTRY(data->passphrase_entry), FALSE);
-    gtk_entry_set_placeholder_text(GTK_ENTRY(data->passphrase_entry), "可选");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(data->passphrase_entry), _("Optional"));
     gtk_widget_set_hexpand(data->passphrase_entry, TRUE);
     gtk_box_append(GTK_BOX(pass_box), data->passphrase_entry);
     gtk_box_append(GTK_BOX(data->key_box), pass_box);
@@ -339,7 +381,7 @@ show_ssh_dialog(GtkWindow *parent)
     g_signal_connect(data->password_radio, "toggled", G_CALLBACK(on_auth_type_changed), data);
     
     /* 高级设置 */
-    GtkWidget *toggle_btn = gtk_button_new_with_label("显示高级设置");
+    GtkWidget *toggle_btn = gtk_button_new_with_label(_("Show Advanced Settings"));
     gtk_widget_set_halign(toggle_btn, GTK_ALIGN_START);
     g_signal_connect(toggle_btn, "clicked", G_CALLBACK(on_advanced_toggle), data);
     gtk_box_append(GTK_BOX(main_box), toggle_btn);
@@ -347,7 +389,7 @@ show_ssh_dialog(GtkWindow *parent)
     data->advanced_revealer = gtk_revealer_new();
     gtk_revealer_set_transition_type(GTK_REVEALER(data->advanced_revealer), GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
     
-    GtkWidget *adv_frame = gtk_frame_new("高级设置");
+    GtkWidget *adv_frame = gtk_frame_new(_("Advanced Settings"));
     GtkWidget *adv_grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(adv_grid), 12);
     gtk_grid_set_row_spacing(GTK_GRID(adv_grid), 8);
@@ -356,13 +398,13 @@ show_ssh_dialog(GtkWindow *parent)
     gtk_widget_set_margin_top(adv_grid, 8);
     gtk_widget_set_margin_bottom(adv_grid, 8);
     
-    gtk_grid_attach(GTK_GRID(adv_grid), gtk_label_new("终端类型:"), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(adv_grid), gtk_label_new(_("Terminal Type:")), 0, 0, 1, 1);
     data->term_entry = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(data->term_entry), "xterm-256color");
     gtk_widget_set_hexpand(data->term_entry, TRUE);
     gtk_grid_attach(GTK_GRID(adv_grid), data->term_entry, 1, 0, 1, 1);
     
-    gtk_grid_attach(GTK_GRID(adv_grid), gtk_label_new("超时(ms):"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(adv_grid), gtk_label_new(_("Timeout (ms):")), 0, 1, 1, 1);
     data->timeout_entry = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(data->timeout_entry), "10000");
     gtk_widget_set_hexpand(data->timeout_entry, TRUE);
@@ -375,20 +417,23 @@ show_ssh_dialog(GtkWindow *parent)
     /* 按钮 */
     GtkWidget *button_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(button_box, GTK_ALIGN_END);
-    gtk_widget_set_margin_top(button_box, 16);
+    gtk_widget_set_margin_top(button_box, 12);
+    gtk_widget_set_margin_start(button_box, 16);
+    gtk_widget_set_margin_end(button_box, 16);
+    gtk_widget_set_margin_bottom(button_box, 16);
     
-    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
     g_signal_connect(cancel_btn, "clicked", G_CALLBACK(on_cancel_clicked), data);
     gtk_box_append(GTK_BOX(button_box), cancel_btn);
     
-    GtkWidget *ok_btn = gtk_button_new_with_label("确定");
+    GtkWidget *ok_btn = gtk_button_new_with_label(_("Connect"));
     gtk_widget_add_css_class(ok_btn, "suggested-action");
     g_signal_connect(ok_btn, "clicked", G_CALLBACK(on_ok_clicked), data);
     gtk_box_append(GTK_BOX(button_box), ok_btn);
     
-    gtk_box_append(GTK_BOX(main_box), button_box);
+    gtk_box_append(GTK_BOX(outer_box), button_box);
     
-    gtk_window_set_child(data->window, main_box);
+    gtk_window_set_child(data->window, outer_box);
     g_signal_connect(data->window, "destroy", G_CALLBACK(on_window_destroy), data);
     
     /* 设置默认按钮 (响应回车键) */

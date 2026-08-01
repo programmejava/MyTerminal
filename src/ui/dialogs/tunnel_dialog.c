@@ -4,7 +4,9 @@
  */
 
 #include "tunnel_dialog.h"
+#include "dialog_utils.h"
 #include <adwaita.h>
+#include "../../i18n.h"
 
 /* ============== 添加隧道对话框 ============== */
 
@@ -54,6 +56,12 @@ on_add_dialog_response(GtkWindow *dialog, int response, gpointer user_data)
         
         const char *remote_port_str = gtk_editable_get_text(GTK_EDITABLE(data->remote_port_entry));
         data->result->remote_port = atoi(remote_port_str);
+        if (data->result->local_port <= 0 || data->result->local_port > 65535) {
+            data->result->local_port = 8080;
+        }
+        if (data->result->remote_port < 0 || data->result->remote_port > 65535) {
+            data->result->remote_port = 0;
+        }
         
         data->result->name = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->name_entry)));
     }
@@ -76,21 +84,28 @@ show_add_tunnel_dialog(GtkWindow *parent)
     
     /* 创建对话框 */
     GtkWidget *dialog = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(dialog), "添加端口转发");
+    gtk_window_set_title(GTK_WINDOW(dialog), _("Add Port Forwarding"));
     gtk_window_set_transient_for(GTK_WINDOW(dialog), parent);
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
     data->dialog = dialog;
-    gtk_window_set_default_size(GTK_WINDOW(dialog), 400, -1);
+    dialog_utils_set_adaptive_default_size(GTK_WINDOW(dialog), parent, 400, 420);
     
     GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_window_set_child(GTK_WINDOW(dialog), outer);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
+                                   GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_box_append(GTK_BOX(outer), scroll);
 
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_margin_start(content, 12);
     gtk_widget_set_margin_end(content, 12);
     gtk_widget_set_margin_top(content, 12);
     gtk_widget_set_margin_bottom(content, 12);
-    gtk_box_append(GTK_BOX(outer), content);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), content);
     
     GtkWidget *grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
@@ -100,62 +115,62 @@ show_add_tunnel_dialog(GtkWindow *parent)
     int row = 0;
     
     /* 类型选择 */
-    GtkWidget *type_label = gtk_label_new("转发类型:");
+    GtkWidget *type_label = gtk_label_new(_("Forwarding Type:"));
     gtk_widget_set_halign(type_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), type_label, 0, row, 1, 1);
     
-    const char *types[] = {"本地转发 (-L)", "远程转发 (-R)", "动态代理 (-D)", NULL};
+    const char *types[] = {"Local Forward (-L)", "Remote Forward (-R)", "Dynamic Proxy (-D)", NULL};
     data->type_combo = gtk_drop_down_new_from_strings(types);
     gtk_widget_set_hexpand(data->type_combo, TRUE);
     g_signal_connect(data->type_combo, "notify::selected", G_CALLBACK(on_type_changed), data);
     gtk_grid_attach(GTK_GRID(grid), data->type_combo, 1, row++, 1, 1);
     
     /* 名称 */
-    GtkWidget *name_label = gtk_label_new("名称 (可选):");
+    GtkWidget *name_label = gtk_label_new(_("Name (optional):"));
     gtk_widget_set_halign(name_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), name_label, 0, row, 1, 1);
     
     data->name_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(data->name_entry), "如: MySQL隧道");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(data->name_entry), _("Example: MySQL Tunnel"));
     gtk_widget_set_hexpand(data->name_entry, TRUE);
     gtk_grid_attach(GTK_GRID(grid), data->name_entry, 1, row++, 1, 1);
     
     /* 本地端口 */
-    GtkWidget *local_label = gtk_label_new("本地端口:");
+    GtkWidget *local_label = gtk_label_new(_("Local Port:"));
     gtk_widget_set_halign(local_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), local_label, 0, row, 1, 1);
     
     data->local_port_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(data->local_port_entry), "如: 8080");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(data->local_port_entry), _("Example: 8080"));
     gtk_widget_set_hexpand(data->local_port_entry, TRUE);
     gtk_grid_attach(GTK_GRID(grid), data->local_port_entry, 1, row++, 1, 1);
     
     /* 远程主机 */
-    GtkWidget *remote_host_label = gtk_label_new("远程主机:");
+    GtkWidget *remote_host_label = gtk_label_new(_("Remote Host:"));
     gtk_widget_set_halign(remote_host_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), remote_host_label, 0, row, 1, 1);
     
     data->remote_host_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(data->remote_host_entry), "如: localhost 或 db.example.com");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(data->remote_host_entry), _("Example: localhost or db.example.com"));
     gtk_widget_set_hexpand(data->remote_host_entry, TRUE);
     gtk_grid_attach(GTK_GRID(grid), data->remote_host_entry, 1, row++, 1, 1);
     
     /* 远程端口 */
-    GtkWidget *remote_port_label = gtk_label_new("远程端口:");
+    GtkWidget *remote_port_label = gtk_label_new(_("Remote Port:"));
     gtk_widget_set_halign(remote_port_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), remote_port_label, 0, row, 1, 1);
     
     data->remote_port_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(data->remote_port_entry), "如: 3306");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(data->remote_port_entry), _("Example: 3306"));
     gtk_widget_set_hexpand(data->remote_port_entry, TRUE);
     gtk_grid_attach(GTK_GRID(grid), data->remote_port_entry, 1, row++, 1, 1);
     
     /* 使用说明 */
     GtkWidget *info = gtk_label_new(NULL);
     gtk_label_set_markup(GTK_LABEL(info), 
-        "<small>本地转发: 访问本地端口将被转发到远程主机的端口\n"
-        "远程转发: 访问远程端口将被转发到本地端口\n"
-        "动态代理: 创建SOCKS5代理服务器</small>");
+                _("<small>Local forward: traffic to a local port is forwarded to a remote host and port\n"
+                    "Remote forward: traffic to a remote port is forwarded to a local port\n"
+                    "Dynamic proxy: create a SOCKS5 proxy server</small>"));
     gtk_widget_set_opacity(info, 0.7);
     gtk_grid_attach(GTK_GRID(grid), info, 0, row, 2, 1);
     
@@ -166,11 +181,11 @@ show_add_tunnel_dialog(GtkWindow *parent)
     gtk_widget_set_margin_bottom(btn_box, 12);
     gtk_box_append(GTK_BOX(outer), btn_box);
     
-    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
     g_signal_connect_swapped(cancel_btn, "clicked", G_CALLBACK(gtk_window_destroy), dialog);
     gtk_box_append(GTK_BOX(btn_box), cancel_btn);
     
-    GtkWidget *accept_btn = gtk_button_new_with_label("添加");
+    GtkWidget *accept_btn = gtk_button_new_with_label(_("Add"));
     gtk_widget_add_css_class(accept_btn, "suggested-action");
     gtk_box_append(GTK_BOX(btn_box), accept_btn);
     g_signal_connect(accept_btn, "clicked", G_CALLBACK(on_add_dialog_accept_clicked), data);
@@ -213,7 +228,7 @@ rebuild_tunnel_list(TunnelDialogData *data)
     GPtrArray *tunnels = ssh_tunnel_manager_get_tunnels(data->manager);
     
     if (tunnels->len == 0) {
-        GtkWidget *empty = gtk_label_new("暂无端口转发配置");
+        GtkWidget *empty = gtk_label_new(_("No port forwarding rules yet"));
         gtk_widget_set_opacity(empty, 0.6);
         gtk_list_box_append(GTK_LIST_BOX(data->list_box), empty);
         return;
@@ -238,7 +253,7 @@ rebuild_tunnel_list(TunnelDialogData *data)
         /* 描述 */
         char *desc;
         if (config->type == SSH_TUNNEL_DYNAMIC) {
-            desc = g_strdup_printf("localhost:%d (SOCKS5)", config->local_port);
+            desc = g_strdup_printf(_("localhost:%d (SOCKS5)"), config->local_port);
         } else {
             desc = g_strdup_printf("localhost:%d → %s:%d",
                                    config->local_port,
@@ -293,7 +308,7 @@ show_tunnel_dialog(GtkWindow *parent, ssh_session session)
     
     /* 创建对话框 */
     GtkWidget *dialog = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(dialog), "SSH端口转发管理");
+    gtk_window_set_title(GTK_WINDOW(dialog), _("SSH Port Forwarding"));
     gtk_window_set_transient_for(GTK_WINDOW(dialog), parent);
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
     data->dialog = dialog;
@@ -311,7 +326,7 @@ show_tunnel_dialog(GtkWindow *parent, ssh_session session)
     gtk_widget_set_margin_top(toolbar, 8);
     
     GtkWidget *add_btn = gtk_button_new_from_icon_name("list-add-symbolic");
-    gtk_widget_set_tooltip_text(add_btn, "添加端口转发");
+    gtk_widget_set_tooltip_text(add_btn, _("Add port forwarding rule"));
     g_signal_connect(add_btn, "clicked", G_CALLBACK(on_add_clicked), data);
     gtk_box_append(GTK_BOX(toolbar), add_btn);
     
@@ -338,7 +353,7 @@ show_tunnel_dialog(GtkWindow *parent, ssh_session session)
     gtk_widget_set_halign(close_box, GTK_ALIGN_END);
     gtk_widget_set_margin_end(close_box, 8);
     gtk_widget_set_margin_bottom(close_box, 8);
-    GtkWidget *close_btn = gtk_button_new_with_label("关闭");
+    GtkWidget *close_btn = gtk_button_new_with_label(_("Close"));
     g_signal_connect_swapped(close_btn, "clicked", G_CALLBACK(gtk_window_destroy), dialog);
     gtk_box_append(GTK_BOX(close_box), close_btn);
     gtk_box_append(GTK_BOX(content), close_box);

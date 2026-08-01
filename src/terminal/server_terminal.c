@@ -5,6 +5,7 @@
 
 #include "server_terminal.h"
 #include "../connection/net_server.h"
+#include "../i18n.h"
 
 struct _ServerTerminal {
     TerminalTab parent_instance;
@@ -99,7 +100,7 @@ on_net_server_data(NetServer *server G_GNUC_UNUSED, const guint8 *data, gsize le
             /* 只有非心跳包才记录日志，或者完全隐藏心跳包日志以避免干扰 */
             if (!is_heartbeat) {
                 char log_msg[64];
-                snprintf(log_msg, sizeof(log_msg), "[Net→串口 %ld bytes]\n", len);
+                snprintf(log_msg, sizeof(log_msg), _("[Net -> Serial %ld bytes]\n"), len);
                 terminal_tab_append_text(TERMINAL_TAB(self), log_msg);
             }
         }
@@ -118,7 +119,7 @@ on_source_serial_data(TerminalTab *tab G_GNUC_UNUSED, const guint8 *data, gsize 
         
         if (self->show_log) {
             char log_msg[64];
-            snprintf(log_msg, sizeof(log_msg), "[串口→Net %ld bytes]\n", len);
+            snprintf(log_msg, sizeof(log_msg), _("[Serial -> Net %ld bytes]\n"), len);
             terminal_tab_append_text(TERMINAL_TAB(self), log_msg);
         }
     }
@@ -151,7 +152,7 @@ on_source_user_input(TerminalTab *tab G_GNUC_UNUSED, const guint8 *data, gsize l
         
         if (self->show_log) {
             char log_msg[64];
-            snprintf(log_msg, sizeof(log_msg), "[串口Input→Net %ld bytes]\n", len);
+            snprintf(log_msg, sizeof(log_msg), _("[Serial Input -> Net %ld bytes]\n"), len);
             terminal_tab_append_text(TERMINAL_TAB(self), log_msg);
         }
     }
@@ -165,13 +166,13 @@ server_terminal_connect(TerminalTab *tab)
     gboolean success = FALSE;
     
     if (!self->config || !self->config->source_terminal) {
-        terminal_tab_append_text(tab, "错误: 未配置源串口\n");
+        terminal_tab_append_text(tab, _("Error: source serial port is not configured\n"));
         return FALSE;
     }
     
     /* 检查源串口是否仍然连接 */
     if (!terminal_tab_is_connected(self->config->source_terminal)) {
-        terminal_tab_append_text(tab, "错误: 源串口已断开\n");
+        terminal_tab_append_text(tab, _("Error: source serial port is disconnected\n"));
         return FALSE;
     }
     
@@ -179,7 +180,7 @@ server_terminal_connect(TerminalTab *tab)
     g_signal_connect(self->config->source_terminal, "destroy", G_CALLBACK(on_source_destroyed), self);
     
     const char *proto = self->config->protocol == 0 ? "TCP" : "UDP";
-    char *info = g_strdup_printf("正在启动 %s 转发服务...\n", proto);
+    char *info = g_strdup_printf(_("Starting %s forwarding service...\n"), proto);
     terminal_tab_append_text(tab, info);
     g_free(info);
     
@@ -201,8 +202,8 @@ server_terminal_connect(TerminalTab *tab)
         /* 启动失败，断开信号连接 */
         g_signal_handlers_disconnect_by_func(self->config->source_terminal, on_source_destroyed, self);
         
-        char *err_msg = g_strdup_printf("无法启动服务器 (端口 %d): %s\n", 
-                                        self->config->local_port, error ? error->message : "未知错误");
+        char *err_msg = g_strdup_printf(_("Unable to start server (port %d): %s\n"),
+                        self->config->local_port, error ? error->message : _("Unknown error"));
         terminal_tab_append_text(tab, err_msg);
         g_free(err_msg);
         if (error) g_error_free(error);
@@ -210,12 +211,12 @@ server_terminal_connect(TerminalTab *tab)
     }
     
     const char *conn_id = terminal_tab_get_connection_id(self->config->source_terminal);
-    info = g_strdup_printf("服务已启动!\n"
-                           "源串口: %s\n"
-                           "协议: %s\n"
-                           "监听: %s:%d\n"
-                           "等待连接...\n",
-                           conn_id ? conn_id : "Unknown",
+        info = g_strdup_printf(_("Service started!\n"
+                                                         "Source serial: %s\n"
+                                                         "Protocol: %s\n"
+                                                         "Listening on: %s:%d\n"
+                                                         "Waiting for connections...\n"),
+                                                     conn_id ? conn_id : _("Unknown"),
                            proto,
                            self->config->local_ip,
                            self->config->local_port);
@@ -251,7 +252,7 @@ server_terminal_disconnect(TerminalTab *tab)
         net_server_stop(self->server);
     }
     
-    terminal_tab_append_text(tab, "\n服务已停止\n");
+    terminal_tab_append_text(tab, _("\nService stopped\n"));
 }
 
 static void

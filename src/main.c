@@ -8,12 +8,13 @@
 #include <locale.h>
 
 #include "app/application.h"
+#include "i18n.h"
 #include "config.h"
 
 int main(int argc, char *argv[])
 {
     /* 设置本地化 */
-    setlocale(LC_ALL, "");
+    my_terminal_i18n_init();
     
     /* 创建并运行应用程序 */
     MyTerminalApp *app = my_terminal_app_new();

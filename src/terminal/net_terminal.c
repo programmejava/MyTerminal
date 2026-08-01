@@ -5,6 +5,7 @@
 
 #include "net_terminal.h"
 #include "../connection/net_client.h"
+#include "../i18n.h"
 
 struct _NetTerminal {
     TerminalTab parent_instance;
@@ -73,7 +74,7 @@ on_data_available(gpointer user_data)
     
     if (!self->client || !net_client_is_connected(self->client)) {
         self->read_source_id = 0;
-        terminal_tab_append_text(TERMINAL_TAB(self), "\n连接已断开 (EOF)\n");
+        terminal_tab_append_text(TERMINAL_TAB(self), _("\nConnection closed (EOF)\n"));
         return G_SOURCE_REMOVE;
     }
     
@@ -98,7 +99,7 @@ net_terminal_connect(TerminalTab *tab)
     GError *error = NULL;
     gboolean success = FALSE;
     
-    terminal_tab_append_text(tab, "正在连接网络服务器...\n");
+    terminal_tab_append_text(tab, _("Connecting to network server...\n"));
     
     if (self->config->is_udp) {
         success = net_client_connect_udp(self->client, self->config->address, self->config->port, &error);
@@ -107,14 +108,14 @@ net_terminal_connect(TerminalTab *tab)
     }
     
     if (!success) {
-        char *err_msg = g_strdup_printf("连接失败: %s\n", error ? error->message : "未知错误");
+        char *err_msg = g_strdup_printf(_("Connection failed: %s\n"), error ? error->message : _("Unknown error"));
         terminal_tab_append_text(tab, err_msg);
         g_free(err_msg);
         if (error) g_error_free(error);
         return FALSE;
     }
     
-    char *info = g_strdup_printf("已连接到 %s:%d (%s)\n",
+    char *info = g_strdup_printf(_("Connected to %s:%d (%s)\n"),
                                   self->config->address,
                                   self->config->port,
                                   self->config->is_udp ? "UDP" : "TCP");
@@ -139,7 +140,7 @@ net_terminal_disconnect(TerminalTab *tab)
     
     if (self->client && net_client_is_connected(self->client)) {
         net_client_disconnect(self->client);
-        terminal_tab_append_text(tab, "\n已断开连接\n");
+        terminal_tab_append_text(tab, _("\nDisconnected\n"));
     }
 }
 

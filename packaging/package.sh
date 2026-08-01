@@ -35,6 +35,35 @@ if [ -d "$APP_DIR/usr/local" ]; then
     rm -rf "$APP_DIR/usr/local"
 fi
 
+echo "=== Checking Locale Files ==="
+mkdir -p "$APP_DIR/usr/share/locale"
+LOCALE_SOURCE_DIR=""
+if [ -d "$BUILD_DIR/po" ]; then
+    LOCALE_SOURCE_DIR="$BUILD_DIR/po"
+elif [ -d "../po" ]; then
+    LOCALE_SOURCE_DIR="../po"
+fi
+
+if [ -n "$LOCALE_SOURCE_DIR" ] && find "$LOCALE_SOURCE_DIR" -type f -name '*.mo' 2>/dev/null | grep -q .; then
+    find "$LOCALE_SOURCE_DIR" -type f -name '*.mo' | while read -r mo_file; do
+        rel_path="${mo_file#$LOCALE_SOURCE_DIR/}"
+        target="$APP_DIR/usr/share/locale/$rel_path"
+        mkdir -p "$(dirname "$target")"
+        cp "$mo_file" "$target"
+        echo "Copied locale: $rel_path"
+    done
+else
+    echo "WARNING: no locale catalog (.mo) found in build/po or ../po."
+    echo "         Ensure gettext tools (msgfmt) are installed before building."
+fi
+
+if [ -f "$APP_DIR/usr/share/locale/zh_CN/LC_MESSAGES/myterminal.mo" ]; then
+    echo "Found locale: zh_CN/LC_MESSAGES/myterminal.mo"
+else
+    echo "WARNING: missing zh_CN locale catalog (.mo)."
+    echo "         Ensure gettext tools (msgfmt) are installed before building."
+fi
+
 # Ensure icon is in place for linuxdeploy
 mkdir -p "$APP_DIR/usr/share/icons/hicolor/scalable/apps"
 cp ../data/com.github.myterminal.svg "$APP_DIR/usr/share/icons/hicolor/scalable/apps/"

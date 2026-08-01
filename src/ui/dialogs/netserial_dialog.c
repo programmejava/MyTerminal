@@ -4,8 +4,12 @@
  */
 
 #include "netserial_dialog.h"
+#include "dialog_utils.h"
 #include <arpa/inet.h>
 #include "../../app/window.h"
+#include "../../app/application.h"
+#include "../../config/app_config.h"
+#include "../../i18n.h"
 
 typedef struct {
     GtkWindow *parent;
@@ -24,7 +28,10 @@ on_ok_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     NetSerialDialogData *data = (NetSerialDialogData *)user_data;
     
     NetSerialConfig *config = net_serial_config_new();
-    config->address = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->address_entry)));
+    char *address = g_strdup(gtk_editable_get_text(GTK_EDITABLE(data->address_entry)));
+    g_strstrip(address);
+    g_free(config->address);
+    config->address = address;
     config->port = atoi(gtk_editable_get_text(GTK_EDITABLE(data->port_entry)));
     config->is_udp = (gtk_drop_down_get_selected(GTK_DROP_DOWN(data->protocol_combo)) == 1);
     config->timeout_ms = atoi(gtk_editable_get_text(GTK_EDITABLE(data->timeout_entry)));
@@ -34,6 +41,12 @@ on_ok_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
         /* 如果是空地址 */
         g_free(config->address);
         config->address = g_strdup("127.0.0.1");
+    }
+    if (config->port <= 0 || config->port > 65535) {
+        config->port = 8080;
+    }
+    if (config->timeout_ms < 0) {
+        config->timeout_ms = 5000;
     }
     
     /* 创建网络终端Tab */
@@ -102,20 +115,30 @@ show_netserial_dialog(GtkWindow *parent)
     
     /* 创建标准窗口 */
     data->window = GTK_WINDOW(gtk_window_new());
-    gtk_window_set_title(data->window, "网络串口连接");
-    gtk_window_set_default_size(data->window, 400, 320);
+    gtk_window_set_title(data->window, _("Network Serial Connection"));
     gtk_window_set_transient_for(data->window, parent);
     gtk_window_set_modal(data->window, FALSE);
     gtk_window_set_resizable(data->window, TRUE);
-    
+    dialog_utils_set_adaptive_default_size(data->window, parent, 400, 320);
+
+    GtkWidget *outer_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
+                                   GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_box_append(GTK_BOX(outer_box), scroll);
+
     GtkWidget *main_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
     gtk_widget_set_margin_start(main_box, 16);
     gtk_widget_set_margin_end(main_box, 16);
     gtk_widget_set_margin_top(main_box, 16);
     gtk_widget_set_margin_bottom(main_box, 16);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), main_box);
     
     /* 标题 */
-    GtkWidget *title = gtk_label_new("网络连接设置");
+    GtkWidget *title = gtk_label_new(_("Network Connection Settings"));
     gtk_widget_add_css_class(title, "title-2");
     gtk_widget_set_halign(title, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(main_box), title);
@@ -125,21 +148,21 @@ show_netserial_dialog(GtkWindow *parent)
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
     
     /* 地址 */
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("服务器地址:"), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(_("Server Address:")), 0, 0, 1, 1);
     data->address_entry = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(data->address_entry), "127.0.0.1");
     gtk_widget_set_hexpand(data->address_entry, TRUE);
     gtk_grid_attach(GTK_GRID(grid), data->address_entry, 1, 0, 1, 1);
     
     /* 端口 */
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("端口:"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(_("Port:")), 0, 1, 1, 1);
     data->port_entry = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(data->port_entry), "8080");
     gtk_widget_set_hexpand(data->port_entry, TRUE);
     gtk_grid_attach(GTK_GRID(grid), data->port_entry, 1, 1, 1, 1);
     
     /* 协议 */
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("协议:"), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(_("Protocol:")), 0, 2, 1, 1);
     const char *protocols[] = {"TCP", "UDP", NULL};
     data->protocol_combo = gtk_drop_down_new_from_strings(protocols);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(data->protocol_combo), 0);
@@ -147,7 +170,7 @@ show_netserial_dialog(GtkWindow *parent)
     gtk_grid_attach(GTK_GRID(grid), data->protocol_combo, 1, 2, 1, 1);
     
     /* 超时 */
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("超时(ms):"), 0, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(_("Timeout (ms):")), 0, 3, 1, 1);
     data->timeout_entry = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(data->timeout_entry), "5000");
     gtk_widget_set_hexpand(data->timeout_entry, TRUE);
@@ -158,21 +181,22 @@ show_netserial_dialog(GtkWindow *parent)
     /* 按钮 */
     GtkWidget *button_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(button_box, GTK_ALIGN_END);
-    gtk_widget_set_vexpand(button_box, TRUE);
-    gtk_widget_set_valign(button_box, GTK_ALIGN_END);
+    gtk_widget_set_margin_start(button_box, 16);
+    gtk_widget_set_margin_end(button_box, 16);
+    gtk_widget_set_margin_bottom(button_box, 16);
     
-    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
     g_signal_connect(cancel_btn, "clicked", G_CALLBACK(on_cancel_clicked), data);
     gtk_box_append(GTK_BOX(button_box), cancel_btn);
     
-    GtkWidget *ok_btn = gtk_button_new_with_label("连接");
+    GtkWidget *ok_btn = gtk_button_new_with_label(_("Connect"));
     gtk_widget_add_css_class(ok_btn, "suggested-action");
     g_signal_connect(ok_btn, "clicked", G_CALLBACK(on_ok_clicked), data);
     gtk_box_append(GTK_BOX(button_box), ok_btn);
     
-    gtk_box_append(GTK_BOX(main_box), button_box);
+    gtk_box_append(GTK_BOX(outer_box), button_box);
     
-    gtk_window_set_child(data->window, main_box);
+    gtk_window_set_child(data->window, outer_box);
     g_signal_connect(data->window, "destroy", G_CALLBACK(on_window_destroy), data);
     
     /* 设置默认按钮 (响应回车键) */

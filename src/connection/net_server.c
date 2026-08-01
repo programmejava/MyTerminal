@@ -98,6 +98,8 @@ net_server_free(NetServer *server)
 
 static void start_tcp_client_read(NetServer *server, TcpClientInfo *info);
 
+#include "../i18n.h"
+
 static void
 on_tcp_client_read(GObject *source_object, GAsyncResult *res, gpointer user_data)
 {
@@ -114,7 +116,7 @@ on_tcp_client_read(GObject *source_object, GAsyncResult *res, gpointer user_data
         start_tcp_client_read(server, info);
     } else {
         if (error) {
-            g_warning("TCP客户端读取错误: %s", error->message);
+            g_warning("TCP client read error: %s", error->message);
             g_error_free(error);
         }
         /* 移除断开的客户端 */
@@ -124,7 +126,7 @@ on_tcp_client_read(GObject *source_object, GAsyncResult *res, gpointer user_data
 }
 
 static void
-start_tcp_client_read(NetServer *server, TcpClientInfo *info)
+start_tcp_client_read(NetServer *server G_GNUC_UNUSED, TcpClientInfo *info)
 {
     if (!info || !info->input || g_cancellable_is_cancelled(info->cancellable)) return;
     
@@ -154,7 +156,7 @@ on_incoming_tcp_connection(GSocketService *service G_GNUC_UNUSED,
     
     server->tcp_clients = g_list_append(server->tcp_clients, info);
     
-    g_message("新TCP客户端连接，当前客户端数: %d", g_list_length(server->tcp_clients));
+    g_message("New TCP client connected, current client count: %d", g_list_length(server->tcp_clients));
     
     start_tcp_client_read(server, info);
     
@@ -182,7 +184,7 @@ net_server_start_tcp(NetServer *server, int port, GError **error)
     server->running = TRUE;
     server->is_udp = FALSE;
     
-    g_message("TCP服务器启动，监听端口: %d", port);
+    g_message("TCP server started, listening on port: %d", port);
     
     return TRUE;
 }
@@ -219,7 +221,7 @@ on_udp_data_available(GSocket *socket, GIOCondition condition G_GNUC_UNUSED, gpo
             peer->address = g_object_ref(src_addr);
             peer->last_seen_ms = g_get_monotonic_time() / 1000;
             g_hash_table_insert(server->udp_peers, peer->address_str, peer);
-            g_message("新UDP peer: %s", peer_key);
+            g_message("New UDP peer: %s", peer_key);
         } else {
             g_free(peer_key);
         }
@@ -234,11 +236,23 @@ on_udp_data_available(GSocket *socket, GIOCondition condition G_GNUC_UNUSED, gpo
     
     if (src_addr) g_object_unref(src_addr);
     if (error) {
-        g_warning("UDP接收错误: %s", error->message);
+        g_warning("UDP receive error: %s", error->message);
         g_error_free(error);
     }
     
     return G_SOURCE_CONTINUE;
+}
+
+static gboolean
+on_udp_source_ready(gpointer user_data)
+{
+    NetServer *server = (NetServer *)user_data;
+
+    if (!server || !server->udp_socket) {
+        return G_SOURCE_REMOVE;
+    }
+
+    return on_udp_data_available(server->udp_socket, G_IO_IN, user_data);
 }
 
 static gboolean
@@ -260,7 +274,7 @@ cleanup_stale_peers(gpointer user_data)
     }
     
     for (GList *l = to_remove; l != NULL; l = l->next) {
-        g_message("移除超时UDP peer: %s", (char *)l->data);
+        g_message("Removing timed out UDP peer: %s", (char *)l->data);
         g_hash_table_remove(server->udp_peers, l->data);
     }
     g_list_free(to_remove);
@@ -306,7 +320,7 @@ net_server_start_udp(NetServer *server, const char *local_ip, int port, gboolean
     
     /* 创建GSource监听读取 */
     GSource *source = g_socket_create_source(server->udp_socket, G_IO_IN, NULL);
-    g_source_set_callback(source, (GSourceFunc)on_udp_data_available, server, NULL);
+    g_source_set_callback(source, on_udp_source_ready, server, NULL);
     server->udp_read_source_id = g_source_attach(source, NULL);
     g_source_unref(source);
     
@@ -316,7 +330,7 @@ net_server_start_udp(NetServer *server, const char *local_ip, int port, gboolean
     server->running = TRUE;
     server->is_udp = TRUE;
     
-    g_message("UDP服务器启动，监听端口: %d", port);
+    g_message("UDP server started, listening on port: %d", port);
     
     return TRUE;
 }
@@ -399,7 +413,7 @@ net_server_broadcast(NetServer *server, const guint8 *data, gsize len, gpointer 
             GError *error = NULL;
             g_socket_send_to(server->udp_socket, peer->address, (const gchar *)data, len, NULL, &error);
             if (error) {
-                g_warning("UDP发送失败到 %s: %s", peer->address_str, error->message);
+                g_warning("UDP send failed to %s: %s", peer->address_str, error->message);
                 g_error_free(error);
             }
         }
@@ -420,7 +434,7 @@ net_server_broadcast(NetServer *server, const guint8 *data, gsize len, gpointer 
             gssize written = g_output_stream_write(info->output, data, len, NULL, &error);
             
             if (written < 0 || error) {
-                g_warning("TCP发送失败，移除客户端");
+                g_warning("TCP send failed, removing client");
                 server->tcp_clients = g_list_remove_link(server->tcp_clients, iter);
                 tcp_client_info_free(info);
                 g_list_free(iter);

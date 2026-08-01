@@ -4,6 +4,7 @@
  */
 
 #include "menubar.h"
+#include "../i18n.h"
 
 GMenuModel *
 menubar_create_model(void)
@@ -14,71 +15,100 @@ menubar_create_model(void)
     GMenu *file_menu = g_menu_new();
     
     GMenu *file_section1 = g_menu_new();
-    g_menu_append(file_section1, "新建串口连接(_N)", "win.new-serial");
-    g_menu_append(file_section1, "连接SSH服务器(_S)", "win.new-ssh");
-    g_menu_append(file_section1, "连接网络串口转发", "win.net-serial");
-    g_menu_append(file_section1, "启动串口网络转发", "win.start-forward");
-    g_menu_append(file_section1, "发送文件(_E)", "win.send-file");
+    g_menu_append(file_section1, _("New Serial Connection"), "win.new-serial");
+    g_menu_append(file_section1, _("Connect to SSH Server"), "win.new-ssh");
+    g_menu_append(file_section1, _("Connect Network Serial Forwarder"), "win.net-serial");
+    g_menu_append(file_section1, _("Start Serial Network Forwarding"), "win.start-forward");
+    g_menu_append(file_section1, _("Send File"), "win.send-file");
     g_menu_append_section(file_menu, NULL, G_MENU_MODEL(file_section1));
     g_object_unref(file_section1);
     
     GMenu *file_section2 = g_menu_new();
-    g_menu_append(file_section2, "退出(_X)", "app.quit");
+    g_menu_append(file_section2, _("Quit"), "app.quit");
     g_menu_append_section(file_menu, NULL, G_MENU_MODEL(file_section2));
     g_object_unref(file_section2);
     
-    g_menu_append_submenu(menubar, "文件(_F)", G_MENU_MODEL(file_menu));
+    g_menu_append_submenu(menubar, _("File"), G_MENU_MODEL(file_menu));
     g_object_unref(file_menu);
     
     /* 设置菜单 */
     GMenu *settings_menu = g_menu_new();
-    g_menu_append(settings_menu, "串口参数模板(_P)", "win.serial-templates");
-    g_menu_append(settings_menu, "关键词告警(_K)...", "win.keyword-alerts");
-    g_menu_append(settings_menu, "警报记录(_L)...", "win.alert-log");
+    g_menu_append(settings_menu, _("Serial Parameter Template"), "win.serial-templates");
+    g_menu_append(settings_menu, _("Keyword Alerts..."), "win.keyword-alerts");
+    g_menu_append(settings_menu, _("Alert Log..."), "win.alert-log");
     
     GMenu *log_section = g_menu_new();
-    g_menu_append(log_section, "启用自动日志", "app.toggle-auto-log");
-    g_menu_append(log_section, "设置日志路径...", "win.log-settings");
+    g_menu_append(log_section, _("Enable Automatic Logging"), "app.toggle-auto-log");
+    g_menu_append(log_section, _("Set Log Path..."), "win.log-settings");
     g_menu_append_section(settings_menu, NULL, G_MENU_MODEL(log_section));
     g_object_unref(log_section);
 
-    g_menu_append(settings_menu, "外观(_A)", "win.settings");
+    GMenu *language_menu = g_menu_new();
+    GMenuItem *system_item = g_menu_item_new(_("Follow System"), NULL);
+    g_menu_item_set_action_and_target(system_item, "app.set-language", "s", "system");
+    g_menu_append_item(language_menu, system_item);
+    g_object_unref(system_item);
+
+    GMenuItem *english_item = g_menu_item_new(_("English"), NULL);
+    g_menu_item_set_action_and_target(english_item, "app.set-language", "s", "en_US");
+    g_menu_append_item(language_menu, english_item);
+    g_object_unref(english_item);
+
+    GMenuItem *chinese_item = g_menu_item_new(_("Simplified Chinese"), NULL);
+    g_menu_item_set_action_and_target(chinese_item, "app.set-language", "s", "zh_CN");
+    g_menu_append_item(language_menu, chinese_item);
+    g_object_unref(chinese_item);
+
+    GMenuItem *traditional_chinese_item = g_menu_item_new(_("Traditional Chinese"), NULL);
+    g_menu_item_set_action_and_target(traditional_chinese_item, "app.set-language", "s", "zh_TW");
+    g_menu_append_item(language_menu, traditional_chinese_item);
+    g_object_unref(traditional_chinese_item);
+
+    GMenuItem *japanese_item = g_menu_item_new(_("Japanese"), NULL);
+    g_menu_item_set_action_and_target(japanese_item, "app.set-language", "s", "ja");
+    g_menu_append_item(language_menu, japanese_item);
+    g_object_unref(japanese_item);
+
+    g_menu_append_submenu(settings_menu, _("Language"), G_MENU_MODEL(language_menu));
+    g_object_unref(language_menu);
+
+    g_menu_append(settings_menu, _("Appearance"), "win.settings");
     
-    g_menu_append_submenu(menubar, "设置(_S)", G_MENU_MODEL(settings_menu));
+    g_menu_append_submenu(menubar, _("Settings"), G_MENU_MODEL(settings_menu));
     g_object_unref(settings_menu);
     
     /* 视图菜单 (View) */
     GMenu *view_menu = g_menu_new();
-    g_menu_append(view_menu, "水平分屏(_H)", "win.split-horizontal");
-    g_menu_append(view_menu, "垂直分屏(_V)", "win.split-vertical");
-    g_menu_append(view_menu, "取消分屏(_U)", "win.unsplit");
+    g_menu_append(view_menu, _("Horizontal Split"), "win.split-horizontal");
+    g_menu_append(view_menu, _("Vertical Split"), "win.split-vertical");
+    g_menu_append(view_menu, _("Remove Split"), "win.unsplit");
     
-    g_menu_append_submenu(menubar, "视图(_V)", G_MENU_MODEL(view_menu));
+    g_menu_append_submenu(menubar, _("View"), G_MENU_MODEL(view_menu));
     g_object_unref(view_menu);
     
     /* 工具菜单 (Tools) */
     GMenu *tools_menu = g_menu_new();
-    g_menu_append(tools_menu, "多终端执行(_M)", "win.toggle-multi-exec");
-    g_menu_append(tools_menu, "SFTP 文件浏览器(_F)", "win.toggle-sftp");
-    g_menu_append(tools_menu, "SSH 端口转发(_P)...", "win.ssh-tunnel");
+    g_menu_append(tools_menu, _("Multi-Terminal Execution"), "win.toggle-multi-exec");
+    g_menu_append(tools_menu, _("SFTP File Browser"), "win.toggle-sftp");
+    g_menu_append(tools_menu, _("SSH Port Forwarding..."), "win.ssh-tunnel");
     
-    g_menu_append_submenu(menubar, "工具(_T)", G_MENU_MODEL(tools_menu));
+    g_menu_append_submenu(menubar, _("Tools"), G_MENU_MODEL(tools_menu));
     g_object_unref(tools_menu);
     
     /* 窗口菜单 */
     GMenu *window_menu = g_menu_new();
-    g_menu_append(window_menu, "关闭当前标签页", "win.close-tab");
-    g_menu_append(window_menu, "下一个标签页", "win.next-tab");
-    g_menu_append(window_menu, "上一个标签页", "win.prev-tab");
+    g_menu_append(window_menu, _("Close Current Tab"), "win.close-tab");
+    g_menu_append(window_menu, _("Next Tab"), "win.next-tab");
+    g_menu_append(window_menu, _("Previous Tab"), "win.prev-tab");
     
-    g_menu_append_submenu(menubar, "窗口(_W)", G_MENU_MODEL(window_menu));
+    g_menu_append_submenu(menubar, _("Window"), G_MENU_MODEL(window_menu));
     g_object_unref(window_menu);
     
     /* 帮助菜单 */
     GMenu *help_menu = g_menu_new();
-    g_menu_append(help_menu, "关于(_A)", "app.about");
+    g_menu_append(help_menu, _("About"), "app.about");
     
-    g_menu_append_submenu(menubar, "帮助(_H)", G_MENU_MODEL(help_menu));
+    g_menu_append_submenu(menubar, _("Help"), G_MENU_MODEL(help_menu));
     g_object_unref(help_menu);
     
     return G_MENU_MODEL(menubar);

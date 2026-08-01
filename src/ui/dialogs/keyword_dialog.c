@@ -6,6 +6,7 @@
 #include "keyword_dialog.h"
 #include "../../config/app_config.h"
 #include "../../app/application.h"
+#include "../../i18n.h"
 
 typedef struct {
     GtkWidget *list_box;
@@ -56,7 +57,7 @@ rebuild_list(KeywordDialogData *data)
     
     if (!alerts || alerts->len == 0) {
         GtkWidget *row = gtk_list_box_row_new();
-        GtkWidget *label = gtk_label_new("暂无关键词告警");
+        GtkWidget *label = gtk_label_new(_("No keyword alerts yet"));
         gtk_widget_set_opacity(label, 0.5);
         gtk_widget_set_margin_top(label, 10);
         gtk_widget_set_margin_bottom(label, 10);
@@ -153,7 +154,7 @@ show_keyword_dialog(GtkWindow *parent)
     GtkWidget *dialog = gtk_window_new();
     gtk_window_set_transient_for(GTK_WINDOW(dialog), parent);
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
-    gtk_window_set_title(GTK_WINDOW(dialog), "关键词告警配置");
+    gtk_window_set_title(GTK_WINDOW(dialog), _("Keyword Alert Configuration"));
     gtk_window_set_default_size(GTK_WINDOW(dialog), 400, 500);
     
     KeywordDialogData *data = g_new0(KeywordDialogData, 1);
@@ -186,7 +187,7 @@ show_keyword_dialog(GtkWindow *parent)
     /* 添加区域 (底部) */
     GtkWidget *add_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     
-    GtkWidget *lbl = gtk_label_new("添加新关键词:");
+    GtkWidget *lbl = gtk_label_new(_("Add a new keyword:"));
     gtk_label_set_xalign(GTK_LABEL(lbl), 0);
     gtk_widget_add_css_class(lbl, "heading");
     gtk_box_append(GTK_BOX(add_box), lbl);
@@ -194,7 +195,7 @@ show_keyword_dialog(GtkWindow *parent)
     /* 行1: 输入 + 颜色 */
     GtkWidget *row1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     data->entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(data->entry), "输入关键词 (如 Error, Fail)...");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(data->entry), _("Enter a keyword (for example: Error, Fail)..."));
     gtk_widget_set_hexpand(data->entry, TRUE);
     
     GtkColorDialog *cd = gtk_color_dialog_new();
@@ -211,12 +212,12 @@ show_keyword_dialog(GtkWindow *parent)
     /* 行2: 选项 + 添加按钮 */
     GtkWidget *row2 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     
-    data->notify_check = gtk_check_button_new_with_label("桌面通知");
+    data->notify_check = gtk_check_button_new_with_label(_("Desktop notification"));
     gtk_check_button_set_active(GTK_CHECK_BUTTON(data->notify_check), TRUE);
     
-    data->sound_check = gtk_check_button_new_with_label("播放声音");
+    data->sound_check = gtk_check_button_new_with_label(_("Play sound"));
     
-    GtkWidget *add_btn = gtk_button_new_with_label("添加");
+    GtkWidget *add_btn = gtk_button_new_with_label(_("Add"));
     gtk_widget_add_css_class(add_btn, "suggested-action");
     g_signal_connect(add_btn, "clicked", G_CALLBACK(on_add_clicked), data);
     

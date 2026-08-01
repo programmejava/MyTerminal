@@ -4,11 +4,13 @@
  */
 
 #include "serial_dialog.h"
+#include "dialog_utils.h"
 #include "../../connection/serial_port.h"
 #include <adwaita.h>
 #include "../../app/window.h"
 #include "../../app/application.h"
 #include "../../config/app_config.h"
+#include "../../i18n.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
@@ -92,7 +94,7 @@ on_advanced_toggle(GtkButton *button, gpointer user_data)
     SerialDialogData *data = (SerialDialogData *)user_data;
     data->advanced_visible = !data->advanced_visible;
     gtk_revealer_set_reveal_child(GTK_REVEALER(data->advanced_revealer), data->advanced_visible);
-    gtk_button_set_label(button, data->advanced_visible ? "隐藏高级设置" : "显示高级设置");
+    gtk_button_set_label(button, data->advanced_visible ? _("Hide Advanced Settings") : _("Show Advanced Settings"));
 }
 
 /* 确定按钮回调 */
@@ -297,7 +299,7 @@ on_window_destroy(GtkWidget *widget G_GNUC_UNUSED, gpointer user_data)
 static GtkWidget *
 create_basic_settings(SerialDialogData *data)
 {
-    GtkWidget *frame = gtk_frame_new("基本设置");
+    GtkWidget *frame = gtk_frame_new(_("Basic Settings"));
     GtkWidget *grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(grid), 12);
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
@@ -309,7 +311,7 @@ create_basic_settings(SerialDialogData *data)
     int row = 0;
     
     /* 波特率 */
-    GtkWidget *baud_label = gtk_label_new("波特率:");
+    GtkWidget *baud_label = gtk_label_new(_("Baud Rate:"));
     gtk_widget_set_halign(baud_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), baud_label, 0, row, 1, 1);
     
@@ -327,7 +329,7 @@ create_basic_settings(SerialDialogData *data)
     gtk_grid_attach(GTK_GRID(grid), data->baud_combo, 1, row, 1, 1);
     
     /* 数据位 */
-    GtkWidget *databits_label = gtk_label_new("数据位:");
+    GtkWidget *databits_label = gtk_label_new(_("Data Bits:"));
     gtk_widget_set_halign(databits_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), databits_label, 2, row, 1, 1);
     
@@ -339,7 +341,7 @@ create_basic_settings(SerialDialogData *data)
     row++;
     
     /* 校验位 */
-    GtkWidget *parity_label = gtk_label_new("校验位:");
+    GtkWidget *parity_label = gtk_label_new(_("Parity:"));
     gtk_widget_set_halign(parity_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), parity_label, 0, row, 1, 1);
     
@@ -350,7 +352,7 @@ create_basic_settings(SerialDialogData *data)
     gtk_grid_attach(GTK_GRID(grid), data->parity_combo, 1, row, 1, 1);
     
     /* 停止位 */
-    GtkWidget *stopbits_label = gtk_label_new("停止位:");
+    GtkWidget *stopbits_label = gtk_label_new(_("Stop Bits:"));
     gtk_widget_set_halign(stopbits_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), stopbits_label, 2, row, 1, 1);
     
@@ -368,7 +370,7 @@ create_basic_settings(SerialDialogData *data)
 static GtkWidget *
 create_advanced_settings(SerialDialogData *data)
 {
-    GtkWidget *frame = gtk_frame_new("高级设置");
+    GtkWidget *frame = gtk_frame_new(_("Advanced Settings"));
     GtkWidget *grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(grid), 12);
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
@@ -380,7 +382,7 @@ create_advanced_settings(SerialDialogData *data)
     int row = 0;
     
     /* 流控制 */
-    GtkWidget *flow_label = gtk_label_new("流控制:");
+    GtkWidget *flow_label = gtk_label_new(_("Flow Control:"));
     gtk_widget_set_halign(flow_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), flow_label, 0, row, 1, 1);
     
@@ -391,7 +393,7 @@ create_advanced_settings(SerialDialogData *data)
     gtk_grid_attach(GTK_GRID(grid), data->flow_combo, 1, row, 1, 1);
     
     /* 编码方式 */
-    GtkWidget *encoding_label = gtk_label_new("编码方式:");
+    GtkWidget *encoding_label = gtk_label_new(_("Encoding:"));
     gtk_widget_set_halign(encoding_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), encoding_label, 2, row, 1, 1);
     
@@ -403,15 +405,15 @@ create_advanced_settings(SerialDialogData *data)
     row++;
     
     /* DTR/RTS 复选框 */
-    data->dtr_check = gtk_check_button_new_with_label("启用DTR");
+    data->dtr_check = gtk_check_button_new_with_label(_("Enable DTR"));
     gtk_grid_attach(GTK_GRID(grid), data->dtr_check, 0, row, 2, 1);
     
-    data->rts_check = gtk_check_button_new_with_label("启用RTS");
+    data->rts_check = gtk_check_button_new_with_label(_("Enable RTS"));
     gtk_grid_attach(GTK_GRID(grid), data->rts_check, 2, row, 2, 1);
     row++;
     
     /* 读缓冲区 */
-    GtkWidget *read_buf_label = gtk_label_new("读缓冲区:");
+    GtkWidget *read_buf_label = gtk_label_new(_("Read Buffer:"));
     gtk_widget_set_halign(read_buf_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), read_buf_label, 0, row, 1, 1);
     
@@ -421,7 +423,7 @@ create_advanced_settings(SerialDialogData *data)
     gtk_grid_attach(GTK_GRID(grid), data->read_buffer_entry, 1, row, 1, 1);
     
     /* 写缓冲区 */
-    GtkWidget *write_buf_label = gtk_label_new("写缓冲区:");
+    GtkWidget *write_buf_label = gtk_label_new(_("Write Buffer:"));
     gtk_widget_set_halign(write_buf_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), write_buf_label, 2, row, 1, 1);
     
@@ -432,7 +434,7 @@ create_advanced_settings(SerialDialogData *data)
     row++;
     
     /* 读取超时 */
-    GtkWidget *read_timeout_label = gtk_label_new("读取超时:");
+    GtkWidget *read_timeout_label = gtk_label_new(_("Read Timeout:"));
     gtk_widget_set_halign(read_timeout_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), read_timeout_label, 0, row, 1, 1);
     
@@ -442,7 +444,7 @@ create_advanced_settings(SerialDialogData *data)
     gtk_grid_attach(GTK_GRID(grid), data->read_timeout_entry, 1, row, 1, 1);
     
     /* 写入超时 */
-    GtkWidget *write_timeout_label = gtk_label_new("写入超时:");
+    GtkWidget *write_timeout_label = gtk_label_new(_("Write Timeout:"));
     gtk_widget_set_halign(write_timeout_label, GTK_ALIGN_END);
     gtk_grid_attach(GTK_GRID(grid), write_timeout_label, 2, row, 1, 1);
     
@@ -464,30 +466,40 @@ show_serial_dialog(GtkWindow *parent)
     
     /* 创建标准窗口 */
     data->window = GTK_WINDOW(gtk_window_new());
-    gtk_window_set_title(data->window, "新建串口连接");
-    gtk_window_set_default_size(data->window, 520, 450);
+    gtk_window_set_title(data->window, _("New Serial Connection"));
     gtk_window_set_transient_for(data->window, parent);
     gtk_window_set_modal(data->window, FALSE);
     gtk_window_set_resizable(data->window, TRUE);
+    dialog_utils_set_adaptive_default_size(data->window, parent, 520, 450);
     
-    /* 主容器 */
+    /* 主容器: 可滚动内容 + 固定底栏，避免低分辨率时按钮被挤出可视区 */
+    GtkWidget *outer_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
+                                   GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_box_append(GTK_BOX(outer_box), scroll);
+
     GtkWidget *main_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_set_margin_start(main_box, 16);
     gtk_widget_set_margin_end(main_box, 16);
     gtk_widget_set_margin_top(main_box, 16);
     gtk_widget_set_margin_bottom(main_box, 16);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), main_box);
     
     /* 端口选择行 */
     GtkWidget *port_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     
-    GtkWidget *port_label = gtk_label_new("端口:");
+    GtkWidget *port_label = gtk_label_new(_("Port:"));
     gtk_box_append(GTK_BOX(port_box), port_label);
     
     data->port_combo = gtk_drop_down_new(NULL, NULL);
     gtk_widget_set_hexpand(data->port_combo, TRUE);
     gtk_box_append(GTK_BOX(port_box), data->port_combo);
     
-    data->refresh_btn = gtk_button_new_with_label("刷新");
+    data->refresh_btn = gtk_button_new_with_label(_("Refresh"));
     g_signal_connect(data->refresh_btn, "clicked", G_CALLBACK(on_refresh_clicked), data);
     gtk_box_append(GTK_BOX(port_box), data->refresh_btn);
     
@@ -498,7 +510,7 @@ show_serial_dialog(GtkWindow *parent)
     gtk_box_append(GTK_BOX(main_box), basic);
     
     /* 高级设置切换按钮 */
-    GtkWidget *toggle_btn = gtk_button_new_with_label("显示高级设置");
+    GtkWidget *toggle_btn = gtk_button_new_with_label(_("Show Advanced Settings"));
     gtk_widget_set_halign(toggle_btn, GTK_ALIGN_START);
     g_signal_connect(toggle_btn, "clicked", G_CALLBACK(on_advanced_toggle), data);
     gtk_box_append(GTK_BOX(main_box), toggle_btn);
@@ -515,21 +527,24 @@ show_serial_dialog(GtkWindow *parent)
     /* 按钮区域 */
     GtkWidget *button_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(button_box, GTK_ALIGN_END);
-    gtk_widget_set_margin_top(button_box, 16);
+    gtk_widget_set_margin_top(button_box, 12);
+    gtk_widget_set_margin_start(button_box, 16);
+    gtk_widget_set_margin_end(button_box, 16);
+    gtk_widget_set_margin_bottom(button_box, 16);
     
-    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
     g_signal_connect(cancel_btn, "clicked", G_CALLBACK(on_cancel_clicked), data);
     gtk_box_append(GTK_BOX(button_box), cancel_btn);
     
-    GtkWidget *ok_btn = gtk_button_new_with_label("确定");
+    GtkWidget *ok_btn = gtk_button_new_with_label(_("Connect"));
     gtk_widget_add_css_class(ok_btn, "suggested-action");
     g_signal_connect(ok_btn, "clicked", G_CALLBACK(on_ok_clicked), data);
     gtk_box_append(GTK_BOX(button_box), ok_btn);
     
-    gtk_box_append(GTK_BOX(main_box), button_box);
+    gtk_box_append(GTK_BOX(outer_box), button_box);
     
     /* 设置内容 */
-    gtk_window_set_child(data->window, main_box);
+    gtk_window_set_child(data->window, outer_box);
     
     /* 初始化串口列表 */
     refresh_ports(data);

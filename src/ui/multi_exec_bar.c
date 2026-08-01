@@ -6,6 +6,7 @@
 #include "multi_exec_bar.h"
 #include "../terminal/terminal_tab.h"
 #include <adwaita.h>
+#include "../i18n.h"
 
 struct _MultiExecBar {
     GtkBox parent_instance;
@@ -71,13 +72,13 @@ multi_exec_bar_init(MultiExecBar *self)
     GtkWidget *control_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     
     /* 启用开关 */
-    self->enable_toggle = gtk_toggle_button_new_with_label("启用多终端执行");
+    self->enable_toggle = gtk_toggle_button_new_with_label(_("Enable Multi-Terminal Execution"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(self->enable_toggle), FALSE);
     g_signal_connect(self->enable_toggle, "toggled", G_CALLBACK(on_enable_toggled), self);
     gtk_box_append(GTK_BOX(control_box), self->enable_toggle);
     
     /* 全选按钮 */
-    self->select_all_btn = gtk_button_new_with_label("全选");
+    self->select_all_btn = gtk_button_new_with_label(_("Select All"));
     g_signal_connect(self->select_all_btn, "clicked", G_CALLBACK(on_select_all_clicked), self);
     gtk_widget_set_sensitive(self->select_all_btn, FALSE);
     gtk_box_append(GTK_BOX(control_box), self->select_all_btn);
@@ -98,13 +99,13 @@ multi_exec_bar_init(MultiExecBar *self)
     GtkWidget *input_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     
     self->input_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(self->input_entry), "输入命令，按Enter发送到所有选中终端...");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(self->input_entry), _("Enter a command and press Enter to send it to all selected terminals..."));
     gtk_widget_set_hexpand(self->input_entry, TRUE);
     gtk_widget_set_sensitive(self->input_entry, FALSE);
     g_signal_connect(self->input_entry, "activate", G_CALLBACK(on_entry_activated), self);
     gtk_box_append(GTK_BOX(input_box), self->input_entry);
     
-    self->send_btn = gtk_button_new_with_label("发送");
+    self->send_btn = gtk_button_new_with_label(_("Send"));
     gtk_widget_set_sensitive(self->send_btn, FALSE);
     g_signal_connect(self->send_btn, "clicked", G_CALLBACK(on_send_clicked), self);
     gtk_box_append(GTK_BOX(input_box), self->send_btn);
@@ -222,6 +223,28 @@ multi_exec_bar_new(TabManager *tab_manager)
     MultiExecBar *bar = g_object_new(MULTI_EXEC_BAR_TYPE, NULL);
     bar->tab_manager = tab_manager;
     return GTK_WIDGET(bar);
+}
+
+void
+multi_exec_bar_refresh_ui(MultiExecBar *self)
+{
+    g_return_if_fail(MULTI_EXEC_IS_BAR(self));
+
+    if (self->enable_toggle) {
+        gtk_button_set_label(GTK_BUTTON(self->enable_toggle), _("Enable Multi-Terminal Execution"));
+    }
+
+    if (self->select_all_btn) {
+        gtk_button_set_label(GTK_BUTTON(self->select_all_btn), _("Select All"));
+    }
+
+    if (self->input_entry) {
+        gtk_entry_set_placeholder_text(GTK_ENTRY(self->input_entry), _("Enter a command and press Enter to send it to all selected terminals..."));
+    }
+
+    if (self->send_btn) {
+        gtk_button_set_label(GTK_BUTTON(self->send_btn), _("Send"));
+    }
 }
 
 void

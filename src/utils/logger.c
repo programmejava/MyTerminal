@@ -5,6 +5,7 @@
 
 #include "logger.h"
 #include "hex_utils.h"
+#include "../i18n.h"
 #include <stdio.h>
 
 struct _Logger {
@@ -32,7 +33,7 @@ logger_new(const char *filename)
     /* 写入日志头 */
     GDateTime *now = g_date_time_new_now_local();
     char *time_str = g_date_time_format(now, "%Y-%m-%d %H:%M:%S");
-    fprintf(logger->file, "\n=== 会话开始: %s ===\n", time_str);
+    fprintf(logger->file, "\n=== %s: %s ===\n", _("Session started"), time_str);
     g_free(time_str);
     g_date_time_unref(now);
     
@@ -46,7 +47,7 @@ logger_free(Logger *logger)
         if (logger->file) {
             GDateTime *now = g_date_time_new_now_local();
             char *time_str = g_date_time_format(now, "%Y-%m-%d %H:%M:%S");
-            fprintf(logger->file, "=== 会话结束: %s ===\n\n", time_str);
+            fprintf(logger->file, "=== %s: %s ===\n\n", _("Session ended"), time_str);
             g_free(time_str);
             g_date_time_unref(now);
             

@@ -5,6 +5,7 @@
 
 #include "tab_manager.h"
 #include "../terminal/terminal_tab.h"
+#include "../i18n.h"
 
 struct _TabManager {
     GtkBox parent_instance;
@@ -16,12 +17,40 @@ struct _TabManager {
 G_DEFINE_TYPE(TabManager, tab_manager, GTK_TYPE_BOX)
 
 static void
+on_prev_tab_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
+{
+    tab_manager_prev_tab(TAB_MANAGER(user_data));
+}
+
+static void
+on_next_tab_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
+{
+    tab_manager_next_tab(TAB_MANAGER(user_data));
+}
+
+static void
 tab_manager_init(TabManager *self)
 {
     gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
     
     /* Tab栏 */
     self->tab_bar = ADW_TAB_BAR(adw_tab_bar_new());
+    gtk_widget_set_hexpand(GTK_WIDGET(self->tab_bar), TRUE);
+    adw_tab_bar_set_autohide(self->tab_bar, FALSE);
+    adw_tab_bar_set_expand_tabs(self->tab_bar, FALSE);
+
+    GtkWidget *prev_btn = gtk_button_new_from_icon_name("go-previous-symbolic");
+    gtk_widget_add_css_class(prev_btn, "flat");
+    gtk_widget_set_tooltip_text(prev_btn, _("Previous tab"));
+    g_signal_connect(prev_btn, "clicked", G_CALLBACK(on_prev_tab_clicked), self);
+    adw_tab_bar_set_start_action_widget(self->tab_bar, prev_btn);
+
+    GtkWidget *next_btn = gtk_button_new_from_icon_name("go-next-symbolic");
+    gtk_widget_add_css_class(next_btn, "flat");
+    gtk_widget_set_tooltip_text(next_btn, _("Next tab"));
+    g_signal_connect(next_btn, "clicked", G_CALLBACK(on_next_tab_clicked), self);
+    adw_tab_bar_set_end_action_widget(self->tab_bar, next_btn);
+
     gtk_box_append(GTK_BOX(self), GTK_WIDGET(self->tab_bar));
     
     /* Tab视图 */

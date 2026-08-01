@@ -9,6 +9,7 @@
 #include "../../app/application.h"
 #include "../../app/window.h"
 #include "../../terminal/terminal_tab.h"
+#include "../../i18n.h"
 
 #ifdef HAVE_VTE
 #include <vte/vte.h>
@@ -56,19 +57,19 @@ typedef struct {
 } ThemePreset;
 
 static const ThemePreset THEMES[] = {
-    {"默认黑色",       "#1E1E1E", "#D4D4D4", "#AEAFAD", "#264F78"},
-    {"经典终端",       "#000000", "#00FF00", "#00FF00", "#008000"},
+    {"Default Dark",   "#1E1E1E", "#D4D4D4", "#AEAFAD", "#264F78"},
+    {"Classic Terminal","#000000", "#00FF00", "#00FF00", "#008000"},
     {"Solarized Dark", "#002B36", "#839496", "#93A1A1", "#073642"},
     {"Solarized Light","#FDF6E3", "#657B83", "#586E75", "#EEE8D5"},
-    {"黑底绿字",       "#000000", "#33FF00", "#33FF00", "#003300"},
-    {"蓝底白字",       "#000080", "#FFFFFF", "#FFFF00", "#0000B0"},
-    {"白底黑字",       "#FFFFFF", "#000000", "#000000", "#C0C0C0"},
+    {"Green on Black", "#000000", "#33FF00", "#33FF00", "#003300"},
+    {"White on Blue",  "#000080", "#FFFFFF", "#FFFF00", "#0000B0"},
+    {"Black on White", "#FFFFFF", "#000000", "#000000", "#C0C0C0"},
     {"Dracula",        "#282A36", "#F8F8F2", "#F8F8F2", "#44475A"},
     {"Tomorrow Night", "#1D1F21", "#C5C8C6", "#AEAFAD", "#373B41"},
     {"Zenburn",        "#3F3F3F", "#DCDCCC", "#DCDCCC", "#2B2B2B"},
     {"Monokai",        "#272822", "#F8F8F2", "#F8F8F2", "#49483E"},
     {"Nord",           "#2E3440", "#D8DEE9", "#D8DEE9", "#434C5E"},
-    {"自定义",         "#002B36", "#839496", "#93A1A1", "#073642"},
+    {"Custom",         "#002B36", "#839496", "#93A1A1", "#073642"},
     {NULL, NULL, NULL, NULL, NULL}
 };
 
@@ -343,7 +344,7 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     
     /* 创建标准窗口 */
     data->window = GTK_WINDOW(gtk_window_new());
-    gtk_window_set_title(data->window, "终端外观设置");
+    gtk_window_set_title(data->window, _("Terminal Appearance"));
     gtk_window_set_default_size(data->window, 700, 500);
     gtk_window_set_transient_for(data->window, parent);
     gtk_window_set_modal(data->window, TRUE);
@@ -372,14 +373,14 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), left_box);
     
     /* 预设颜色方案 */
-    GtkWidget *theme_frame = gtk_frame_new("预设颜色方案");
+    GtkWidget *theme_frame = gtk_frame_new(_("Preset Color Schemes"));
     GtkWidget *theme_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_margin_start(theme_box, 8);
     gtk_widget_set_margin_end(theme_box, 8);
     gtk_widget_set_margin_top(theme_box, 6);
     gtk_widget_set_margin_bottom(theme_box, 6);
     
-    gtk_box_append(GTK_BOX(theme_box), gtk_label_new("主题:"));
+    gtk_box_append(GTK_BOX(theme_box), gtk_label_new(_("Theme:")));
     
     GtkStringList *theme_list = gtk_string_list_new(NULL);
     for (int i = 0; THEMES[i].name != NULL; i++) {
@@ -394,7 +395,7 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_box_append(GTK_BOX(left_box), theme_frame);
     
     /* 颜色设置 */
-    GtkWidget *color_frame = gtk_frame_new("颜色设置");
+    GtkWidget *color_frame = gtk_frame_new(_("Colors"));
     GtkWidget *color_grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(color_grid), 8);
     gtk_grid_set_row_spacing(GTK_GRID(color_grid), 6);
@@ -403,22 +404,22 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_widget_set_margin_top(color_grid, 6);
     gtk_widget_set_margin_bottom(color_grid, 6);
     
-    gtk_grid_attach(GTK_GRID(color_grid), gtk_label_new("背景:"), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(color_grid), gtk_label_new(_("Background:")), 0, 0, 1, 1);
     data->bg_color_btn = create_color_button(appearance->bg_color);
     g_signal_connect(data->bg_color_btn, "notify::rgba", G_CALLBACK(on_color_changed), data);
     gtk_grid_attach(GTK_GRID(color_grid), data->bg_color_btn, 1, 0, 1, 1);
     
-    gtk_grid_attach(GTK_GRID(color_grid), gtk_label_new("文本:"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(color_grid), gtk_label_new(_("Text:")), 0, 1, 1, 1);
     data->fg_color_btn = create_color_button(appearance->fg_color);
     g_signal_connect(data->fg_color_btn, "notify::rgba", G_CALLBACK(on_color_changed), data);
     gtk_grid_attach(GTK_GRID(color_grid), data->fg_color_btn, 1, 1, 1, 1);
     
-    gtk_grid_attach(GTK_GRID(color_grid), gtk_label_new("光标:"), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(color_grid), gtk_label_new(_("Cursor:")), 0, 2, 1, 1);
     data->cursor_color_btn = create_color_button(appearance->cursor_color);
     g_signal_connect(data->cursor_color_btn, "notify::rgba", G_CALLBACK(on_color_changed), data);
     gtk_grid_attach(GTK_GRID(color_grid), data->cursor_color_btn, 1, 2, 1, 1);
     
-    gtk_grid_attach(GTK_GRID(color_grid), gtk_label_new("选择:"), 0, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(color_grid), gtk_label_new(_("Selection:")), 0, 3, 1, 1);
     data->selection_color_btn = create_color_button(appearance->selection_color);
     g_signal_connect(data->selection_color_btn, "notify::rgba", G_CALLBACK(on_color_changed), data);
     gtk_grid_attach(GTK_GRID(color_grid), data->selection_color_btn, 1, 3, 1, 1);
@@ -427,7 +428,7 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_box_append(GTK_BOX(left_box), color_frame);
     
     /* 字体设置 */
-    GtkWidget *font_frame = gtk_frame_new("字体设置");
+    GtkWidget *font_frame = gtk_frame_new(_("Font"));
     GtkWidget *font_grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(font_grid), 8);
     gtk_grid_set_row_spacing(GTK_GRID(font_grid), 6);
@@ -436,12 +437,12 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_widget_set_margin_top(font_grid, 6);
     gtk_widget_set_margin_bottom(font_grid, 6);
     
-    gtk_grid_attach(GTK_GRID(font_grid), gtk_label_new("字体:"), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(font_grid), gtk_label_new(_("Font:")), 0, 0, 1, 1);
     data->font_combo = gtk_drop_down_new_from_strings(FONT_FAMILIES);
     gtk_widget_set_hexpand(data->font_combo, TRUE);
     gtk_grid_attach(GTK_GRID(font_grid), data->font_combo, 1, 0, 2, 1);
     
-    gtk_grid_attach(GTK_GRID(font_grid), gtk_label_new("大小:"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(font_grid), gtk_label_new(_("Size:")), 0, 1, 1, 1);
     data->font_size_spin = gtk_spin_button_new_with_range(8, 32, 1);
     
     /* 解析字体获取大小 */
@@ -457,7 +458,7 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_box_append(GTK_BOX(left_box), font_frame);
     
     /* 光标设置 */
-    GtkWidget *cursor_frame = gtk_frame_new("光标设置");
+    GtkWidget *cursor_frame = gtk_frame_new(_("Cursor"));
     GtkWidget *cursor_grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(cursor_grid), 8);
     gtk_grid_set_row_spacing(GTK_GRID(cursor_grid), 6);
@@ -466,13 +467,13 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_widget_set_margin_top(cursor_grid, 6);
     gtk_widget_set_margin_bottom(cursor_grid, 6);
     
-    gtk_grid_attach(GTK_GRID(cursor_grid), gtk_label_new("样式:"), 0, 0, 1, 1);
-    const char *cursor_shapes[] = {"块状", "下划线", "竖线", NULL};
+    gtk_grid_attach(GTK_GRID(cursor_grid), gtk_label_new(_("Style:")), 0, 0, 1, 1);
+    const char *cursor_shapes[] = {"Block", "Underline", "I-Beam", NULL};
     data->cursor_shape_combo = gtk_drop_down_new_from_strings(cursor_shapes);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(data->cursor_shape_combo), appearance->cursor_shape);
     gtk_grid_attach(GTK_GRID(cursor_grid), data->cursor_shape_combo, 1, 0, 1, 1);
     
-    gtk_grid_attach(GTK_GRID(cursor_grid), gtk_label_new("闪烁:"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(cursor_grid), gtk_label_new(_("Blink:")), 0, 1, 1, 1);
     data->cursor_blink_check = gtk_check_button_new();
     gtk_check_button_set_active(GTK_CHECK_BUTTON(data->cursor_blink_check), appearance->cursor_blink);
     gtk_grid_attach(GTK_GRID(cursor_grid), data->cursor_blink_check, 1, 1, 1, 1);
@@ -488,7 +489,7 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     GtkWidget *right_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_set_hexpand(right_box, TRUE);
     
-    GtkWidget *preview_label = gtk_label_new("预览");
+    GtkWidget *preview_label = gtk_label_new(_("Preview"));
     gtk_widget_add_css_class(preview_label, "title-3");
     gtk_widget_set_halign(preview_label, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(right_box), preview_label);
@@ -511,7 +512,7 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_frame_set_child(GTK_FRAME(preview_frame), data->preview_terminal);
     gtk_box_append(GTK_BOX(right_box), preview_frame);
 #else
-    GtkWidget *placeholder = gtk_label_new("(VTE未启用)");
+    GtkWidget *placeholder = gtk_label_new(_("(VTE disabled)"));
     gtk_widget_set_hexpand(placeholder, TRUE);
     gtk_widget_set_vexpand(placeholder, TRUE);
     gtk_box_append(GTK_BOX(right_box), placeholder);
@@ -528,11 +529,11 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     gtk_widget_set_hexpand(spacer, TRUE);
     gtk_box_append(GTK_BOX(bottom_box), spacer);
     
-    GtkWidget *preview_btn = gtk_button_new_with_label("预览");
+    GtkWidget *preview_btn = gtk_button_new_with_label(_("Preview"));
     g_signal_connect(preview_btn, "clicked", G_CALLBACK(on_preview_clicked), data);
     gtk_box_append(GTK_BOX(bottom_box), preview_btn);
     
-    GtkWidget *ok_btn = gtk_button_new_with_label("确定");
+    GtkWidget *ok_btn = gtk_button_new_with_label(_("OK"));
     gtk_widget_add_css_class(ok_btn, "suggested-action");
     g_signal_connect(ok_btn, "clicked", G_CALLBACK(on_ok_clicked), data);
     gtk_box_append(GTK_BOX(bottom_box), ok_btn);
@@ -546,7 +547,7 @@ show_settings_dialog_for_terminal(GtkWindow *parent, TerminalTab *terminal)
     g_signal_connect(controller, "key-pressed", G_CALLBACK(on_key_pressed), data);
     gtk_widget_add_controller(GTK_WIDGET(data->window), controller);
     
-    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
     g_signal_connect(cancel_btn, "clicked", G_CALLBACK(on_cancel_clicked), data);
     gtk_box_append(GTK_BOX(bottom_box), cancel_btn);
     

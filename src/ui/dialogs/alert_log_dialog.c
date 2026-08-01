@@ -5,6 +5,7 @@
 
 #include "alert_log_dialog.h"
 #include <adwaita.h>
+#include "../../i18n.h"
 
 /* 全局警报日志存储 */
 static GPtrArray *alert_entries = NULL;
@@ -59,7 +60,7 @@ alert_log_add(const char *connection, const char *keyword, const char *context)
     entry->timestamp = g_date_time_format(now, "%Y-%m-%d %H:%M:%S");
     g_date_time_unref(now);
     
-    entry->connection = g_strdup(connection ? connection : "未知");
+    entry->connection = g_strdup(connection ? connection : _("Unknown"));
     entry->keyword = g_strdup(keyword ? keyword : "");
     entry->context = g_strdup(context ? context : "");
     
@@ -93,7 +94,7 @@ rebuild_log_list(GtkListBox *list_box)
     GPtrArray *entries = alert_log_get_entries();
     if (!entries || entries->len == 0) {
         GtkWidget *row = gtk_list_box_row_new();
-        GtkWidget *label = gtk_label_new("暂无警报记录");
+        GtkWidget *label = gtk_label_new(_("No alert history yet"));
         gtk_widget_set_opacity(label, 0.5);
         gtk_widget_set_margin_top(label, 20);
         gtk_widget_set_margin_bottom(label, 20);
@@ -159,7 +160,7 @@ show_alert_log_dialog(GtkWindow *parent)
     GtkWidget *dialog = gtk_window_new();
     gtk_window_set_transient_for(GTK_WINDOW(dialog), parent);
     gtk_window_set_modal(GTK_WINDOW(dialog), FALSE);  /* 非模态 */
-    gtk_window_set_title(GTK_WINDOW(dialog), "关键词警报记录");
+    gtk_window_set_title(GTK_WINDOW(dialog), _("Keyword Alert History"));
     gtk_window_set_default_size(GTK_WINDOW(dialog), 450, 500);
     
     GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
@@ -172,7 +173,7 @@ show_alert_log_dialog(GtkWindow *parent)
     GtkWidget *header_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     
     GPtrArray *entries = alert_log_get_entries();
-    char *count_text = g_strdup_printf("共 %d 条记录", entries ? entries->len : 0);
+    char *count_text = g_strdup_printf(_("%d entries"), entries ? entries->len : 0);
     GtkWidget *count_label = gtk_label_new(count_text);
     gtk_widget_set_hexpand(count_label, TRUE);
     gtk_label_set_xalign(GTK_LABEL(count_label), 0);
@@ -200,12 +201,12 @@ show_alert_log_dialog(GtkWindow *parent)
     GtkWidget *btn_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(btn_box, GTK_ALIGN_END);
     
-    GtkWidget *clear_btn = gtk_button_new_with_label("清空记录");
+    GtkWidget *clear_btn = gtk_button_new_with_label(_("Clear History"));
     gtk_widget_add_css_class(clear_btn, "destructive-action");
     g_signal_connect(clear_btn, "clicked", G_CALLBACK(on_clear_clicked), list_box);
     gtk_box_append(GTK_BOX(btn_box), clear_btn);
     
-    GtkWidget *close_btn = gtk_button_new_with_label("关闭");
+    GtkWidget *close_btn = gtk_button_new_with_label(_("Close"));
     g_signal_connect_swapped(close_btn, "clicked", G_CALLBACK(gtk_window_destroy), dialog);
     gtk_box_append(GTK_BOX(btn_box), close_btn);
     

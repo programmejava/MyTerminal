@@ -21,6 +21,9 @@ GtkWidget *multi_exec_bar_new(TabManager *tab_manager);
 void multi_exec_bar_set_tab_manager(MultiExecBar *self, TabManager *tab_manager);
 TabManager *multi_exec_bar_get_tab_manager(MultiExecBar *self);
 
+/* 刷新界面文案 */
+void multi_exec_bar_refresh_ui(MultiExecBar *self);
+
 /* 刷新Tab列表 (当Tab有变化时调用) */
 void multi_exec_bar_refresh_tabs(MultiExecBar *self);
 

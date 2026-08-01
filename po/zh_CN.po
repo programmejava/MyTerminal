@@ -1,0 +1,860 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: myterminal 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-28 00:00+0000\n"
+"PO-Revision-Date: 2026-07-28 00:00+0000\n"
+"Last-Translator: GitHub Copilot\n"
+"Language-Team: Chinese (Simplified)\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "OK"
+msgstr "确定"
+
+msgid "Language Updated"
+msgstr "语言已更新"
+
+msgid "The language preference has been saved. Restart the application to apply all interface text."
+msgstr "语言偏好已保存。请重启应用程序以应用全部界面文本。"
+
+msgid "MyTerminal"
+msgstr "串口终端主程序"
+
+msgid "Multi-protocol terminal application with support for serial, SSH, and network serial connections."
+msgstr "多功能终端程序，支持串口、SSH 和网络串口连接。"
+
+msgid "New Serial Connection"
+msgstr "新建串口连接"
+
+msgid "Connect to SSH Server"
+msgstr "连接 SSH 服务器"
+
+msgid "Connect Network Serial Forwarder"
+msgstr "连接网络串口转发"
+
+msgid "Start Serial Network Forwarding"
+msgstr "启动串口网络转发"
+
+msgid "Send File"
+msgstr "发送文件"
+
+msgid "Quit"
+msgstr "退出"
+
+msgid "File"
+msgstr "文件"
+
+msgid "Serial Parameter Template"
+msgstr "串口参数模板"
+
+msgid "Keyword Alerts..."
+msgstr "关键词告警..."
+
+msgid "Alert Log..."
+msgstr "警报记录..."
+
+msgid "Enable Automatic Logging"
+msgstr "启用自动日志"
+
+msgid "Set Log Path..."
+msgstr "设置日志路径..."
+
+msgid "Follow System"
+msgstr "跟随系统"
+
+msgid "English"
+msgstr "English"
+
+msgid "Simplified Chinese"
+msgstr "简体中文"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Appearance"
+msgstr "外观"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Horizontal Split"
+msgstr "水平分屏"
+
+msgid "Vertical Split"
+msgstr "垂直分屏"
+
+msgid "Remove Split"
+msgstr "取消分屏"
+
+msgid "View"
+msgstr "视图"
+
+msgid "Multi-Terminal Execution"
+msgstr "多终端执行"
+
+msgid "SFTP File Browser"
+msgstr "SFTP 文件浏览器"
+
+msgid "SSH Port Forwarding..."
+msgstr "SSH 端口转发..."
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Close Current Tab"
+msgstr "关闭当前标签页"
+
+msgid "Next Tab"
+msgstr "下一个标签页"
+
+msgid "Previous Tab"
+msgstr "上一个标签页"
+
+msgid "Window"
+msgstr "窗口"
+
+msgid "About"
+msgstr "关于"
+
+msgid "Help"
+msgstr "帮助"
+
+msgid "Welcome to MyTerminal"
+msgstr "欢迎使用 MyTerminal"
+
+msgid "Open the File menu and create a new connection to start a terminal session."
+msgstr "请从“文件”菜单创建新连接，开始终端会话。"
+
+msgid "Serial"
+msgstr "串口"
+
+msgid "SSH"
+msgstr "SSH"
+
+msgid "Network Serial"
+msgstr "网络串口"
+
+msgid "Shortcuts: Ctrl+N for serial, Ctrl+Shift+S for SSH, Ctrl+W to close the current tab"
+msgstr "快捷键：Ctrl+N 新建串口，Ctrl+Shift+S 新建 SSH，Ctrl+W 关闭当前标签页"
+
+msgid "Disconnected"
+msgstr "未连接"
+
+msgid "Log: OFF"
+msgstr "日志: OFF"
+
+msgid "Connected"
+msgstr "已连接"
+
+msgid "Connecting..."
+msgstr "连接中..."
+
+msgid "Log: ON"
+msgstr "日志: ON"
+
+msgid "Detected serial port %s, but the current user does not have read/write permission"
+msgstr "检测到串口 %s，但当前用户无读写权限"
+
+msgid "Detected new serial port %s and opened it using saved parameters"
+msgstr "检测到新串口 %s，已按保存参数自动打开"
+
+msgid "Send failed: %s"
+msgstr "发送失败: %s"
+
+msgid "Unknown error"
+msgstr "未知错误"
+
+msgid "Error"
+msgstr "错误"
+
+msgid "Notice"
+msgstr "提示"
+
+msgid "ZMODEM transfer started. Please wait for it to finish."
+msgstr "ZMODEM 发送已启动，请等待传输完成。"
+
+msgid "Please select a terminal tab first."
+msgstr "请先选择一个终端标签页。"
+
+msgid "Select a File to Send"
+msgstr "选择要发送的文件"
+
+msgid "Split view does not currently support SSH terminals.\nUse File -> Connect to SSH Server to open a new tab."
+msgstr "分屏功能暂不支持 SSH 终端。\n请使用“文件 -> 连接 SSH 服务器”创建新标签页。"
+
+msgid "Horizontal split is not available for this view.\nTip: drag a tab into a separate window to place terminals side by side."
+msgstr "当前视图不支持水平分屏。\n提示：可以将标签页拖到独立窗口中并排显示。"
+
+msgid "Vertical split is not available for this view.\nTip: drag a tab into a separate window to stack terminals separately."
+msgstr "当前视图不支持垂直分屏。\n提示：可以将标签页拖到独立窗口中分开上下显示。"
+
+msgid "Connect to an SSH server before using SFTP."
+msgstr "请先连接 SSH 服务器后再使用 SFTP。"
+
+msgid "SFTP connection failed: %s"
+msgstr "SFTP 连接失败: %s"
+
+msgid "Connect to an SSH server before using port forwarding."
+msgstr "请先连接 SSH 服务器后再使用端口转发。"
+
+msgid "Log save path updated"
+msgstr "日志保存路径已更新"
+
+msgid "Select Log Directory"
+msgstr "选择日志保存目录"
+
+msgid "Multi-protocol terminal workspace"
+msgstr "多协议终端工作区"
+
+msgid "Sessions"
+msgstr "会话列表"
+
+msgid "Show or hide the session sidebar"
+msgstr "显示或隐藏会话侧边栏"
+
+msgid "Welcome"
+msgstr "欢迎"
+
+msgid "Hide Advanced Settings"
+msgstr "隐藏高级设置"
+
+msgid "Show Advanced Settings"
+msgstr "显示高级设置"
+
+msgid "Basic Settings"
+msgstr "基本设置"
+
+msgid "Baud Rate:"
+msgstr "波特率:"
+
+msgid "Data Bits:"
+msgstr "数据位:"
+
+msgid "Parity:"
+msgstr "校验位:"
+
+msgid "Stop Bits:"
+msgstr "停止位:"
+
+msgid "Advanced Settings"
+msgstr "高级设置"
+
+msgid "Flow Control:"
+msgstr "流控制:"
+
+msgid "Encoding:"
+msgstr "编码方式:"
+
+msgid "Enable DTR"
+msgstr "启用DTR"
+
+msgid "Enable RTS"
+msgstr "启用RTS"
+
+msgid "Read Buffer:"
+msgstr "读缓冲区:"
+
+msgid "Write Buffer:"
+msgstr "写缓冲区:"
+
+msgid "Read Timeout:"
+msgstr "读取超时:"
+
+msgid "Write Timeout:"
+msgstr "写入超时:"
+
+msgid "Port:"
+msgstr "端口:"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Connect"
+msgstr "连接"
+
+msgid "Select Private Key File"
+msgstr "选择私钥文件"
+
+msgid "SSH Connection Settings"
+msgstr "SSH连接设置"
+
+msgid "Connection Information"
+msgstr "连接信息"
+
+msgid "Host:"
+msgstr "主机地址:"
+
+msgid "Username:"
+msgstr "用户名:"
+
+msgid "Authentication"
+msgstr "认证方式"
+
+msgid "Password Authentication"
+msgstr "密码认证"
+
+msgid "Private Key Authentication"
+msgstr "私钥认证"
+
+msgid "Password:"
+msgstr "密码:"
+
+msgid "Private Key:"
+msgstr "私钥文件:"
+
+msgid "Browse..."
+msgstr "浏览..."
+
+msgid "Passphrase:"
+msgstr "私钥密码:"
+
+msgid "Optional"
+msgstr "可选"
+
+msgid "Terminal Type:"
+msgstr "终端类型:"
+
+msgid "Timeout (ms):"
+msgstr "超时(ms):"
+
+msgid "Network Serial Connection"
+msgstr "网络串口连接"
+
+msgid "Network Connection Settings"
+msgstr "网络连接设置"
+
+msgid "Server Address:"
+msgstr "服务器地址:"
+
+msgid "Protocol:"
+msgstr "协议:"
+
+msgid "Saved Sessions"
+msgstr "保存的会话"
+
+msgid "+ Add Session"
+msgstr "+ 添加会话"
+
+msgid "Delete Session"
+msgstr "删除会话"
+
+msgid "No saved sessions yet"
+msgstr "暂无保存的会话"
+
+msgid "Add Session"
+msgstr "添加会话"
+
+msgid "Select connection type:"
+msgstr "选择连接类型:"
+
+msgid "🔌 Serial"
+msgstr "🔌 串口"
+
+msgid "🌐 Network"
+msgstr "🌐 网络"
+
+msgid "No connected serial terminal is available.\nOpen a serial connection first."
+msgstr "没有已连接的串口终端！\n请先打开串口连接。"
+
+msgid "Start Serial Forwarding"
+msgstr "开始串口转发"
+
+msgid "Serial Port:"
+msgstr "串口端口:"
+
+msgid "Local IP:"
+msgstr "本地IP:"
+
+msgid "Local Port:"
+msgstr "本地端口:"
+
+msgid "Allow network data to write back to the serial port"
+msgstr "允许网络数据写回串口"
+
+msgid "UDP: automatically approve peers"
+msgstr "UDP: 自动批准 peers"
+
+msgid "Show log"
+msgstr "显示日志"
+
+msgid "Start"
+msgstr "开始"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Timer"
+msgstr "定时"
+
+msgid "Search"
+msgstr "搜索"
+
+msgid "Show search bar (Ctrl+F)"
+msgstr "显示搜索栏 (Ctrl+F)"
+
+msgid "HEX display mode"
+msgstr "HEX显示模式"
+
+msgid "📈 Plot"
+msgstr "📈 绘图"
+
+msgid "Plot live data (CSV format)"
+msgstr "实时数据绘图 (CSV格式)"
+
+msgid "Clear"
+msgstr "清屏"
+
+msgid "Log"
+msgstr "日志"
+
+msgid "Enable or disable logging"
+msgstr "开启/关闭日志记录"
+
+msgid "Incoming data encoding"
+msgstr "接收数据编码"
+
+msgid "Previous"
+msgstr "上一个"
+
+msgid "Next"
+msgstr "下一个"
+
+msgid "Enter data to send... (use Up/Down for history)"
+msgstr "输入发送内容... (↑↓翻历史)"
+
+msgid "Send as HEX"
+msgstr "以HEX格式发送"
+
+msgid "Send"
+msgstr "发送"
+
+msgid "Timer interval (ms)"
+msgstr "定时间隔 (ms)"
+
+msgid "Enable or disable timed sending"
+msgstr "开启/关闭定时发送"
+
+msgid "Keyword alert: detected '%s' in [%s]"
+msgstr "关键词告警: 在 [%2$s] 中检测到 '%1$s'"
+
+msgid "Terminal"
+msgstr "终端"
+
+msgid "Keyword alert: %s"
+msgstr "关键词告警: %s"
+
+msgid "Detected in %s"
+msgstr "在 %s 中检测到关键词"
+
+msgid "Parent directory"
+msgstr "上级目录"
+
+msgid "Local Files"
+msgstr "本地文件"
+
+msgid "Upload to remote ->"
+msgstr "上传到远程 ->"
+
+msgid "<- Download to local"
+msgstr "<- 下载到本地"
+
+msgid "Remote Files (SSH)"
+msgstr "远程文件 (SSH)"
+
+msgid "Ready"
+msgstr "就绪"
+
+msgid "Select a file, then click an arrow button to transfer it"
+msgstr "选择文件后点击箭头按钮进行传输"
+
+msgid "Unable to read directory"
+msgstr "无法读取目录"
+
+msgid "Not connected to an SFTP server"
+msgstr "未连接SFTP服务器"
+
+msgid "Upload"
+msgstr "上传"
+
+msgid "Download"
+msgstr "下载"
+
+msgid "%s completed: %s (%.1f s, average %s/s)"
+msgstr "%s完成: %s (用时 %.1f秒, 平均 %s/s)"
+
+msgid "Completed"
+msgstr "完成"
+
+msgid "%s failed: %s"
+msgstr "%s失败: %s"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Error: not connected to SFTP"
+msgstr "错误: 未连接SFTP"
+
+msgid "Select a file to upload on the left"
+msgstr "请在左侧选择要上传的文件"
+
+msgid "Select a file only; directory uploads are not supported"
+msgstr "请选择文件 (不支持上传目录)"
+
+msgid "Preparing upload..."
+msgstr "准备上传..."
+
+msgid "Uploading..."
+msgstr "正在上传..."
+
+msgid "Select a file to download on the right"
+msgstr "请在右侧选择要下载的文件"
+
+msgid "Select a file only; directory downloads are not supported"
+msgstr "请选择文件 (不支持下载目录)"
+
+msgid "Preparing download..."
+msgstr "准备下载..."
+
+msgid "Downloading..."
+msgstr "正在下载..."
+
+msgid "SFTP connected. Select a file and click an arrow to transfer it"
+msgstr "SFTP 已连接 - 选择文件后点击箭头传输"
+
+msgid "Unable to create SSH session"
+msgstr "无法创建SSH会话"
+
+msgid "SSH connection failed"
+msgstr "SSH连接失败"
+
+msgid "SSH authentication failed"
+msgstr "SSH认证失败"
+
+msgid "SFTP connected (separate session). Terminal and file operations can run together"
+msgstr "SFTP 已连接 (独立会话) - 可同时操作终端"
+
+msgid "Detected ZMODEM download request"
+msgstr "检测到 ZMODEM 下载请求"
+
+msgid "Terminal Appearance"
+msgstr "终端外观设置"
+
+msgid "Preset Color Schemes"
+msgstr "预设颜色方案"
+
+msgid "Theme:"
+msgstr "主题:"
+
+msgid "Colors"
+msgstr "颜色设置"
+
+msgid "Background:"
+msgstr "背景:"
+
+msgid "Text:"
+msgstr "文本:"
+
+msgid "Cursor:"
+msgstr "光标:"
+
+msgid "Selection:"
+msgstr "选择:"
+
+msgid "Font"
+msgstr "字体设置"
+
+msgid "Font:"
+msgstr "字体:"
+
+msgid "Size:"
+msgstr "大小:"
+
+msgid "Cursor"
+msgstr "光标设置"
+
+msgid "Style:"
+msgstr "样式:"
+
+msgid "Blink:"
+msgstr "闪烁:"
+
+msgid "Preview"
+msgstr "预览"
+
+msgid "(VTE disabled)"
+msgstr "(VTE未启用)"
+
+msgid "No keyword alerts yet"
+msgstr "暂无关键词告警"
+
+msgid "Keyword Alert Configuration"
+msgstr "关键词告警配置"
+
+msgid "Add a new keyword:"
+msgstr "添加新关键词:"
+
+msgid "Enter a keyword (for example: Error, Fail)..."
+msgstr "输入关键词 (如 Error, Fail)..."
+
+msgid "Desktop notification"
+msgstr "桌面通知"
+
+msgid "Play sound"
+msgstr "播放声音"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "No alert history yet"
+msgstr "暂无警报记录"
+
+msgid "Keyword Alert History"
+msgstr "关键词警报记录"
+
+msgid "%d entries"
+msgstr "共 %d 条记录"
+
+msgid "Clear History"
+msgstr "清空记录"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Add Port Forwarding"
+msgstr "添加端口转发"
+
+msgid "Forwarding Type:"
+msgstr "转发类型:"
+
+msgid "Name (optional):"
+msgstr "名称 (可选):"
+
+msgid "Example: MySQL Tunnel"
+msgstr "如: MySQL隧道"
+
+
+msgid "Example: 8080"
+msgstr "如: 8080"
+
+msgid "Remote Host:"
+msgstr "远程主机:"
+
+msgid "Example: localhost or db.example.com"
+msgstr "如: localhost 或 db.example.com"
+
+msgid "Remote Port:"
+msgstr "远程端口:"
+
+msgid "Example: 3306"
+msgstr "如: 3306"
+
+msgid "<small>Local forward: traffic to a local port is forwarded to a remote host and port\nRemote forward: traffic to a remote port is forwarded to a local port\nDynamic proxy: create a SOCKS5 proxy server</small>"
+msgstr "<small>本地转发: 访问本地端口将被转发到远程主机的端口\n远程转发: 访问远程端口将被转发到本地端口\n动态代理: 创建SOCKS5代理服务器</small>"
+
+msgid "No port forwarding rules yet"
+msgstr "暂无端口转发配置"
+
+msgid "SSH Port Forwarding"
+msgstr "SSH端口转发管理"
+
+msgid "Add port forwarding rule"
+msgstr "添加端口转发"
+
+msgid "DTR: high level (click to drive low)"
+msgstr "DTR: 高电平 (点击拉低)"
+
+msgid "DTR: low level (click to drive high)"
+msgstr "DTR: 低电平 (点击拉高)"
+
+msgid "RTS: high level (click to drive low)"
+msgstr "RTS: 高电平 (点击拉低)"
+
+msgid "RTS: low level (click to drive high)"
+msgstr "RTS: 低电平 (点击拉高)"
+
+msgid "Error: unable to open serial port\n"
+msgstr "错误: 无法打开串口\n"
+
+msgid "Error: serial device does not exist: %s\n"
+msgstr "错误: 串口设备不存在: %s\n"
+
+msgid "Error: unable to open serial port %s\nReason: the current user does not have read/write permission for this device\nAction: add the user to the dialout group, or configure a udev rule for this device and log in again\n"
+msgstr "错误: 无法打开串口 %s\n原因: 当前用户没有该设备的读写权限\n处理: 将用户加入 dialout 组，或为该设备配置 udev 规则后重新登录\n"
+
+msgid "Error: unable to open serial port %s\nPossible reasons: the device is busy, the parameters are unsupported, or the device was just disconnected\n"
+msgstr "错误: 无法打开串口 %s\n可能原因: 设备被占用、参数不支持，或设备刚断开\n"
+
+msgid "\n[Auto reconnect] Retrying in %d seconds...\n"
+msgstr "\n[自动重连] 将在 %d 秒后重试...\n"
+
+msgid "\n[Serial disconnected]\n"
+msgstr "\n[串口断开]\n"
+
+msgid "[Auto reconnect] Attempting to reconnect...\n"
+msgstr "[自动重连] 正在尝试重新连接...\n"
+
+msgid "Connected: %s @ %d %d%c%d\n"
+msgstr "已连接: %s @ %d %d%c%d\n"
+
+msgid "\nDisconnected\n"
+msgstr "\n已断开连接\n"
+
+msgid "[Auto reconnect] Connection failed, retrying in %d seconds...\n"
+msgstr "[自动重连] 连接失败，%d 秒后重试...\n"
+
+msgid "\nConnection closed (EOF)\n"
+msgstr "\n连接已断开 (EOF)\n"
+
+msgid "Authentication Failed"
+msgstr "身份验证失败"
+
+msgid "SSH login failed: %s@%s\nEnter a new password:"
+msgstr "SSH登录失败: %s@%s\n请输入新密码:"
+
+msgid "Connecting to SSH server...\n"
+msgstr "正在连接 SSH 服务器...\n"
+
+msgid "SSH connection failed: %s\n"
+msgstr "SSH连接失败: %s\n"
+
+msgid "Connected to %s:%d\n"
+msgstr "已连接到 %s:%d\n"
+
+msgid "Connection failed"
+msgstr "连接失败"
+
+msgid "Authentication failed"
+msgstr "认证失败"
+
+msgid "Unable to create channel"
+msgstr "无法创建通道"
+
+msgid "Unable to open session channel"
+msgstr "无法打开会话通道"
+
+msgid "Unable to request shell"
+msgstr "无法请求Shell"
+
+msgid "Connecting to network server...\n"
+msgstr "正在连接网络服务器...\n"
+
+msgid "Connection failed: %s\n"
+msgstr "连接失败: %s\n"
+
+msgid "Connected to %s:%d (%s)\n"
+msgstr "已连接到 %s:%d (%s)\n"
+
+msgid "[Net -> Serial %ld bytes]\n"
+msgstr "[Net→串口 %ld bytes]\n"
+
+msgid "[Serial -> Net %ld bytes]\n"
+msgstr "[串口→Net %ld bytes]\n"
+
+msgid "[Serial Input -> Net %ld bytes]\n"
+msgstr "[串口Input→Net %ld bytes]\n"
+
+msgid "Error: source serial port is not configured\n"
+msgstr "错误: 未配置源串口\n"
+
+msgid "Error: source serial port is disconnected\n"
+msgstr "错误: 源串口已断开\n"
+
+msgid "Starting %s forwarding service...\n"
+msgstr "正在启动 %s 转发服务...\n"
+
+msgid "Unable to start server (port %d): %s\n"
+msgstr "无法启动服务器 (端口 %d): %s\n"
+
+msgid "Service started!\nSource serial: %s\nProtocol: %s\nListening on: %s:%d\nWaiting for connections...\n"
+msgstr "服务已启动!\n源串口: %s\n协议: %s\n监听: %s:%d\n等待连接...\n"
+
+msgid "\nService stopped\n"
+msgstr "\n服务已停止\n"
+
+msgid "Enable Multi-Terminal Execution"
+msgstr "启用多终端执行"
+
+msgid "Select All"
+msgstr "全选"
+
+msgid "Enter a command and press Enter to send it to all selected terminals..."
+msgstr "输入命令，按Enter发送到所有选中终端..."
+
+msgid "Add quick command"
+msgstr "添加快捷命令"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Add Quick Command"
+msgstr "添加快捷命令"
+
+msgid "Button Name:"
+msgstr "按钮名称:"
+
+msgid "Example: Reboot"
+msgstr "例如: 重启"
+
+msgid "Content to Send (supports \\n and \\r):"
+msgstr "发送内容 (支持 \\n \\r):"
+
+msgid "Example: reboot\\n"
+msgstr "例如: reboot\\n"
+
+msgid "Previous tab"
+msgstr "上一个标签页"
+
+msgid "Next tab"
+msgstr "下一个标签页"
+
+msgid "Failed to load configuration: %s"
+msgstr "加载配置失败: %s"
+
+msgid "Failed to save configuration: %s"
+msgstr "保存配置失败: %s"
+
+msgid "TCP client read error: %s"
+msgstr "TCP客户端读取错误: %s"
+
+msgid "New TCP client connected, current client count: %d"
+msgstr "新TCP客户端连接，当前客户端数: %d"
+
+msgid "TCP server started, listening on port: %d"
+msgstr "TCP服务器启动，监听端口: %d"
+
+msgid "New UDP peer: %s"
+msgstr "新UDP peer: %s"
+
+msgid "UDP receive error: %s"
+msgstr "UDP接收错误: %s"
+
+msgid "Removing timed out UDP peer: %s"
+msgstr "移除超时UDP peer: %s"
+
+msgid "UDP server started, listening on port: %d"
+msgstr "UDP服务器启动，监听端口: %d"
+
+msgid "UDP send failed to %s: %s"
+msgstr "UDP发送失败到 %s: %s"
+
+msgid "TCP send failed, removing client"
+msgstr "TCP发送失败，移除客户端"
+
+msgid "ZMODEM process exited, status: %d"
+msgstr "ZMODEM 进程退出，状态: %d"
+
+msgid "Session started"
+msgstr "会话开始"
+
+msgid "Session ended"
+msgstr "会话结束"

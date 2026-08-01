@@ -4,11 +4,13 @@
  */
 
 #include "forward_dialog.h"
+#include "dialog_utils.h"
 #include "../../app/window.h"
 #include "../../terminal/serial_terminal.h"
 #include <adwaita.h>
 #include <ifaddrs.h>
 #include <arpa/inet.h>
+#include "../../i18n.h"
 
 typedef struct {
     GtkWindow *parent;
@@ -113,6 +115,13 @@ on_ok_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     }
     
     config->local_port = atoi(gtk_editable_get_text(GTK_EDITABLE(data->local_port_entry)));
+    if (config->local_port <= 0 || config->local_port > 65535) {
+        config->local_port = 8080;
+    }
+    if (!config->local_ip || config->local_ip[0] == '\0') {
+        g_free(config->local_ip);
+        config->local_ip = g_strdup("0.0.0.0");
+    }
     config->allow_write_back = gtk_check_button_get_active(GTK_CHECK_BUTTON(data->allow_write_check));
     config->udp_auto_approve = gtk_check_button_get_active(GTK_CHECK_BUTTON(data->auto_approve_check));
     config->show_log = gtk_check_button_get_active(GTK_CHECK_BUTTON(data->show_log_check));
@@ -202,8 +211,8 @@ show_forward_dialog(GtkWindow *parent)
     
     /* 检查是否有可用串口 */
     if (data->serial_tabs->len == 0) {
-        AdwDialog *msg = adw_alert_dialog_new("提示", "没有已连接的串口终端！\n请先打开串口连接。");
-        adw_alert_dialog_add_response(ADW_ALERT_DIALOG(msg), "ok", "确定");
+        AdwDialog *msg = adw_alert_dialog_new(_("Notice"), _("No connected serial terminal is available.\nOpen a serial connection first."));
+        adw_alert_dialog_add_response(ADW_ALERT_DIALOG(msg), "ok", _("OK"));
         adw_dialog_present(msg, GTK_WIDGET(parent));
         g_ptr_array_free(data->serial_tabs, TRUE);
         g_free(data);
@@ -213,17 +222,27 @@ show_forward_dialog(GtkWindow *parent)
     
     /* 创建标准窗口 */
     data->window = GTK_WINDOW(gtk_window_new());
-    gtk_window_set_title(data->window, "开始串口转发");
-    gtk_window_set_default_size(data->window, 450, 420);
+    gtk_window_set_title(data->window, _("Start Serial Forwarding"));
     gtk_window_set_transient_for(data->window, parent);
     gtk_window_set_modal(data->window, FALSE);
     gtk_window_set_resizable(data->window, TRUE);
-    
+    dialog_utils_set_adaptive_default_size(data->window, parent, 450, 420);
+
+    GtkWidget *outer_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
+                                   GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_box_append(GTK_BOX(outer_box), scroll);
+
     GtkWidget *main_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_set_margin_start(main_box, 16);
     gtk_widget_set_margin_end(main_box, 16);
     gtk_widget_set_margin_top(main_box, 16);
     gtk_widget_set_margin_bottom(main_box, 16);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), main_box);
     
     GtkWidget *grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(grid), 12);
@@ -232,20 +251,20 @@ show_forward_dialog(GtkWindow *parent)
     int row = 0;
     
     /* 串口选择 */
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("串口端口:"), 0, row, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(_("Serial Port:")), 0, row, 1, 1);
     data->serial_combo = gtk_drop_down_new(G_LIST_MODEL(serial_list), NULL);
     gtk_widget_set_hexpand(data->serial_combo, TRUE);
     gtk_grid_attach(GTK_GRID(grid), data->serial_combo, 1, row++, 1, 1);
     
     /* 协议选择 */
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("协议:"), 0, row, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(_("Protocol:")), 0, row, 1, 1);
     const char *protocols[] = {"TCP", "UDP", NULL};
     data->protocol_combo = gtk_drop_down_new_from_strings(protocols);
     g_signal_connect(data->protocol_combo, "notify::selected", G_CALLBACK(on_protocol_changed), data);
     gtk_grid_attach(GTK_GRID(grid), data->protocol_combo, 1, row++, 1, 1);
     
     /* 本地IP */
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("本地IP:"), 0, row, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(_("Local IP:")), 0, row, 1, 1);
     GPtrArray *ips = get_local_ips();
     GtkStringList *ip_list = gtk_string_list_new(NULL);
     for (guint i = 0; i < ips->len; i++) {
@@ -256,7 +275,7 @@ show_forward_dialog(GtkWindow *parent)
     gtk_grid_attach(GTK_GRID(grid), data->local_ip_combo, 1, row++, 1, 1);
     
     /* 本地端口 */
-    gtk_grid_attach(GTK_GRID(grid), gtk_label_new("本地端口:"), 0, row, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), gtk_label_new(_("Local Port:")), 0, row, 1, 1);
     data->local_port_entry = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(data->local_port_entry), "8080");
     gtk_grid_attach(GTK_GRID(grid), data->local_port_entry, 1, row++, 1, 1);
@@ -269,16 +288,16 @@ show_forward_dialog(GtkWindow *parent)
     /* 选项 */
     GtkWidget *options_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     
-    data->allow_write_check = gtk_check_button_new_with_label("允许网络数据写回串口");
+    data->allow_write_check = gtk_check_button_new_with_label(_("Allow network data to write back to the serial port"));
     gtk_check_button_set_active(GTK_CHECK_BUTTON(data->allow_write_check), TRUE);
     gtk_box_append(GTK_BOX(options_box), data->allow_write_check);
     
-    data->auto_approve_check = gtk_check_button_new_with_label("UDP: 自动批准 peers");
+    data->auto_approve_check = gtk_check_button_new_with_label(_("UDP: automatically approve peers"));
     gtk_check_button_set_active(GTK_CHECK_BUTTON(data->auto_approve_check), TRUE);
     gtk_widget_set_sensitive(data->auto_approve_check, FALSE);  /* 默认TCP，禁用 */
     gtk_box_append(GTK_BOX(options_box), data->auto_approve_check);
     
-    data->show_log_check = gtk_check_button_new_with_label("显示日志");
+    data->show_log_check = gtk_check_button_new_with_label(_("Show log"));
     gtk_check_button_set_active(GTK_CHECK_BUTTON(data->show_log_check), TRUE);
     gtk_box_append(GTK_BOX(options_box), data->show_log_check);
     
@@ -288,19 +307,22 @@ show_forward_dialog(GtkWindow *parent)
     GtkWidget *button_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(button_box, GTK_ALIGN_END);
     gtk_widget_set_margin_top(button_box, 12);
+    gtk_widget_set_margin_start(button_box, 16);
+    gtk_widget_set_margin_end(button_box, 16);
+    gtk_widget_set_margin_bottom(button_box, 16);
     
-    GtkWidget *ok_btn = gtk_button_new_with_label("开始");
+    GtkWidget *ok_btn = gtk_button_new_with_label(_("Start"));
     gtk_widget_add_css_class(ok_btn, "suggested-action");
     g_signal_connect(ok_btn, "clicked", G_CALLBACK(on_ok_clicked), data);
     gtk_box_append(GTK_BOX(button_box), ok_btn);
     
-    GtkWidget *cancel_btn = gtk_button_new_with_label("取消");
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
     g_signal_connect(cancel_btn, "clicked", G_CALLBACK(on_cancel_clicked), data);
     gtk_box_append(GTK_BOX(button_box), cancel_btn);
     
-    gtk_box_append(GTK_BOX(main_box), button_box);
+    gtk_box_append(GTK_BOX(outer_box), button_box);
     
-    gtk_window_set_child(data->window, main_box);
+    gtk_window_set_child(data->window, outer_box);
     g_signal_connect(data->window, "destroy", G_CALLBACK(on_window_destroy), data);
     
     /* 设置默认按钮 (响应回车键) */

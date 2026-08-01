@@ -1,0 +1,226 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: myterminal 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-28 00:00+0000\n"
+"PO-Revision-Date: 2026-08-01 00:00+0000\n"
+"Last-Translator: GitHub Copilot\n"
+"Language-Team: Japanese\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Language Updated"
+msgstr "言語を更新しました"
+
+msgid "The language preference has been saved. Restart the application to apply all interface text."
+msgstr "言語設定を保存しました。すべてのインターフェイス表示を反映するには、アプリケーションを再起動してください。"
+
+msgid "MyTerminal"
+msgstr "MyTerminal"
+
+msgid "Multi-protocol terminal application with support for serial, SSH, and network serial connections."
+msgstr "シリアル、SSH、ネットワークシリアル接続をサポートするマルチプロトコル端末アプリケーション。"
+
+msgid "New Serial Connection"
+msgstr "新しいシリアル接続"
+
+msgid "Connect to SSH Server"
+msgstr "SSH サーバーに接続"
+
+msgid "Connect Network Serial Forwarder"
+msgstr "ネットワークシリアル転送に接続"
+
+msgid "Start Serial Network Forwarding"
+msgstr "シリアルネットワーク転送を開始"
+
+msgid "Send File"
+msgstr "ファイルを送信"
+
+msgid "Quit"
+msgstr "終了"
+
+msgid "File"
+msgstr "ファイル"
+
+msgid "Serial Parameter Template"
+msgstr "シリアルパラメータテンプレート"
+
+msgid "Keyword Alerts..."
+msgstr "キーワードアラート..."
+
+msgid "Alert Log..."
+msgstr "アラートログ..."
+
+msgid "Enable Automatic Logging"
+msgstr "自動ログ記録を有効にする"
+
+msgid "Set Log Path..."
+msgstr "ログ保存先を設定..."
+
+msgid "Follow System"
+msgstr "システムに従う"
+
+msgid "English"
+msgstr "English"
+
+msgid "Simplified Chinese"
+msgstr "简体中文"
+
+msgid "Traditional Chinese"
+msgstr "繁體中文"
+
+msgid "Japanese"
+msgstr "日本語"
+
+msgid "Language"
+msgstr "言語"
+
+msgid "Appearance"
+msgstr "外観"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Horizontal Split"
+msgstr "横分割"
+
+msgid "Vertical Split"
+msgstr "縦分割"
+
+msgid "Remove Split"
+msgstr "分割を解除"
+
+msgid "View"
+msgstr "表示"
+
+msgid "Multi-Terminal Execution"
+msgstr "マルチ端末実行"
+
+msgid "SFTP File Browser"
+msgstr "SFTP ファイルブラウザー"
+
+msgid "SSH Port Forwarding..."
+msgstr "SSH ポート転送..."
+
+msgid "Tools"
+msgstr "ツール"
+
+msgid "Close Current Tab"
+msgstr "現在のタブを閉じる"
+
+msgid "Next Tab"
+msgstr "次のタブ"
+
+msgid "Previous Tab"
+msgstr "前のタブ"
+
+msgid "Window"
+msgstr "ウィンドウ"
+
+msgid "About"
+msgstr "情報"
+
+msgid "Help"
+msgstr "ヘルプ"
+
+msgid "Welcome to MyTerminal"
+msgstr "MyTerminal へようこそ"
+
+msgid "Open the File menu and create a new connection to start a terminal session."
+msgstr "ファイルメニューから新しい接続を作成して、端末セッションを開始してください。"
+
+msgid "Serial"
+msgstr "シリアル"
+
+msgid "SSH"
+msgstr "SSH"
+
+msgid "Network Serial"
+msgstr "ネットワークシリアル"
+
+msgid "Shortcuts: Ctrl+N for serial, Ctrl+Shift+S for SSH, Ctrl+W to close the current tab"
+msgstr "ショートカット: Ctrl+N でシリアル、Ctrl+Shift+S で SSH、Ctrl+W で現在のタブを閉じる"
+
+msgid "Disconnected"
+msgstr "切断済み"
+
+msgid "Log: OFF"
+msgstr "ログ: OFF"
+
+msgid "Connected"
+msgstr "接続済み"
+
+msgid "Connecting..."
+msgstr "接続中..."
+
+msgid "Log: ON"
+msgstr "ログ: ON"
+
+msgid "Detected serial port %s, but the current user does not have read/write permission"
+msgstr "シリアルポート %s を検出しましたが、現在のユーザーには読み書き権限がありません"
+
+msgid "Detected new serial port %s and opened it using saved parameters"
+msgstr "新しいシリアルポート %s を検出し、保存済みの設定で開きました"
+
+msgid "Send failed: %s"
+msgstr "送信に失敗しました: %s"
+
+msgid "Unknown error"
+msgstr "不明なエラー"
+
+msgid "Error"
+msgstr "エラー"
+
+msgid "Notice"
+msgstr "通知"
+
+msgid "ZMODEM transfer started. Please wait for it to finish."
+msgstr "ZMODEM 転送を開始しました。完了するまでお待ちください。"
+
+msgid "Please select a terminal tab first."
+msgstr "まず端末タブを選択してください。"
+
+msgid "Select a File to Send"
+msgstr "送信するファイルを選択"
+
+msgid "Split view does not currently support SSH terminals.\nUse File -> Connect to SSH Server to open a new tab."
+msgstr "分割表示では現在 SSH 端末をサポートしていません。\nファイル → SSH サーバーに接続 から新しいタブを開いてください。"
+
+msgid "Horizontal split is not available for this view.\nTip: drag a tab into a separate window to place terminals side by side."
+msgstr "このビューでは横分割は利用できません。\nヒント: タブを別ウィンドウにドラッグすると、端末を並べて表示できます。"
+
+msgid "Vertical split is not available for this view.\nTip: drag a tab into a separate window to stack terminals separately."
+msgstr "このビューでは縦分割は利用できません。\nヒント: タブを別ウィンドウにドラッグすると、端末を上下に分けて表示できます。"
+
+msgid "Connect to an SSH server before using SFTP."
+msgstr "SFTP を使用する前に SSH サーバーに接続してください。"
+
+msgid "SFTP connection failed: %s"
+msgstr "SFTP 接続に失敗しました: %s"
+
+msgid "Connect to an SSH server before using port forwarding."
+msgstr "ポート転送を使用する前に SSH サーバーに接続してください。"
+
+msgid "Log save path updated"
+msgstr "ログ保存先を更新しました"
+
+msgid "Select Log Directory"
+msgstr "ログディレクトリを選択"
+
+msgid "Multi-protocol terminal workspace"
+msgstr "マルチプロトコル端末ワークスペース"
+
+msgid "Sessions"
+msgstr "セッション"
+
+msgid "Show or hide the session sidebar"
+msgstr "セッションサイドバーの表示と非表示"
+
+msgid "Welcome"
+msgstr "ようこそ"

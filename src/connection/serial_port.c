@@ -118,6 +118,9 @@ gboolean
 serial_port_open(SerialPort *port, const SerialConfig *config)
 {
     if (!port || !config || !config->port_name) return FALSE;
+
+    int parity_idx = CLAMP(config->parity, 0, 4);
+    int flow_idx = CLAMP(config->flow_control, 0, 2);
     
 #ifdef HAVE_SERIALPORT
     if (sp_get_port_by_name(config->port_name, &port->sp) != SP_OK) {
@@ -135,12 +138,12 @@ serial_port_open(SerialPort *port, const SerialConfig *config)
     
     enum sp_parity parity[] = {SP_PARITY_NONE, SP_PARITY_ODD, SP_PARITY_EVEN, 
                                 SP_PARITY_MARK, SP_PARITY_SPACE};
-    sp_set_parity(port->sp, parity[config->parity]);
+    sp_set_parity(port->sp, parity[parity_idx]);
     sp_set_stopbits(port->sp, config->stop_bits);
     
     enum sp_flowcontrol flow[] = {SP_FLOWCONTROL_NONE, SP_FLOWCONTROL_RTSCTS, 
                                    SP_FLOWCONTROL_XONXOFF};
-    sp_set_flowcontrol(port->sp, flow[config->flow_control]);
+    sp_set_flowcontrol(port->sp, flow[flow_idx]);
     
     if (config->enable_dtr) sp_set_dtr(port->sp, SP_DTR_ON);
     if (config->enable_rts) sp_set_rts(port->sp, SP_RTS_ON);

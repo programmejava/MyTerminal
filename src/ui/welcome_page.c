@@ -4,6 +4,24 @@
  */
 
 #include "welcome_page.h"
+#include "../i18n.h"
+
+static void
+welcome_page_update_label_by_name(GtkWidget *root, const char *name, const char *text)
+{
+    if (!root || !name || !text) return;
+
+    GtkWidget *child = gtk_widget_get_first_child(root);
+    while (child) {
+        if (g_strcmp0(gtk_widget_get_name(child), name) == 0 && GTK_IS_LABEL(child)) {
+            gtk_label_set_text(GTK_LABEL(child), text);
+            return;
+        }
+
+        welcome_page_update_label_by_name(child, name, text);
+        child = gtk_widget_get_next_sibling(child);
+    }
+}
 
 GtkWidget *
 welcome_page_new(void)
@@ -45,12 +63,14 @@ welcome_page_new(void)
     gtk_box_append(GTK_BOX(page), icon);
     
     /* 标题 */
-    GtkWidget *title = gtk_label_new("欢迎使用多标签串口终端程序!");
+    GtkWidget *title = gtk_label_new(_("Welcome to MyTerminal"));
+    gtk_widget_set_name(title, "welcome-title-label");
     gtk_widget_add_css_class(title, "welcome-title");
     gtk_box_append(GTK_BOX(page), title);
     
     /* 副标题 */
-    GtkWidget *subtitle = gtk_label_new("请从[文件]菜单选择[新建连接]打开一个新的串口终端。");
+    GtkWidget *subtitle = gtk_label_new(_("Open the File menu and create a new connection to start a terminal session."));
+    gtk_widget_set_name(subtitle, "welcome-subtitle-label");
     gtk_widget_add_css_class(subtitle, "welcome-subtitle");
     gtk_widget_set_margin_top(subtitle, 8);
     gtk_box_append(GTK_BOX(page), subtitle);
@@ -71,7 +91,8 @@ welcome_page_new(void)
     GtkWidget *serial_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *serial_icon = gtk_image_new_from_icon_name("preferences-other-symbolic");
     gtk_image_set_pixel_size(GTK_IMAGE(serial_icon), 48);
-    GtkWidget *serial_label = gtk_label_new("串口连接");
+    GtkWidget *serial_label = gtk_label_new(_("Serial"));
+    gtk_widget_set_name(serial_label, "welcome-serial-label");
     gtk_box_append(GTK_BOX(serial_box), serial_icon);
     gtk_box_append(GTK_BOX(serial_box), serial_label);
     gtk_button_set_child(GTK_BUTTON(serial_btn), serial_box);
@@ -84,7 +105,8 @@ welcome_page_new(void)
     GtkWidget *ssh_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *ssh_icon = gtk_image_new_from_icon_name("network-server-symbolic");
     gtk_image_set_pixel_size(GTK_IMAGE(ssh_icon), 48);
-    GtkWidget *ssh_label = gtk_label_new("SSH连接");
+    GtkWidget *ssh_label = gtk_label_new(_("SSH"));
+    gtk_widget_set_name(ssh_label, "welcome-ssh-label");
     gtk_box_append(GTK_BOX(ssh_box), ssh_icon);
     gtk_box_append(GTK_BOX(ssh_box), ssh_label);
     gtk_button_set_child(GTK_BUTTON(ssh_btn), ssh_box);
@@ -97,7 +119,8 @@ welcome_page_new(void)
     GtkWidget *net_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *net_icon = gtk_image_new_from_icon_name("network-wired-symbolic");
     gtk_image_set_pixel_size(GTK_IMAGE(net_icon), 48);
-    GtkWidget *net_label = gtk_label_new("网络串口");
+    GtkWidget *net_label = gtk_label_new(_("Network Serial"));
+    gtk_widget_set_name(net_label, "welcome-net-label");
     gtk_box_append(GTK_BOX(net_box), net_icon);
     gtk_box_append(GTK_BOX(net_box), net_label);
     gtk_button_set_child(GTK_BUTTON(net_btn), net_box);
@@ -108,10 +131,25 @@ welcome_page_new(void)
     gtk_box_append(GTK_BOX(page), actions_box);
     
     /* 提示信息 */
-    GtkWidget *tips = gtk_label_new("快捷键: Ctrl+N 新建串口 | Ctrl+Shift+S 新建SSH | Ctrl+W 关闭标签页");
+    GtkWidget *tips = gtk_label_new(_("Shortcuts: Ctrl+N for serial, Ctrl+Shift+S for SSH, Ctrl+W to close the current tab"));
+    gtk_widget_set_name(tips, "welcome-tips-label");
     gtk_widget_add_css_class(tips, "welcome-tips");
     gtk_widget_set_margin_top(tips, 32);
     gtk_box_append(GTK_BOX(page), tips);
+    g_object_set_data(G_OBJECT(page), "myterminal-welcome-page", GINT_TO_POINTER(1));
     
     return page;
+}
+
+void
+welcome_page_refresh_ui(GtkWidget *page)
+{
+    if (!page) return;
+
+    welcome_page_update_label_by_name(page, "welcome-title-label", _("Welcome to MyTerminal"));
+    welcome_page_update_label_by_name(page, "welcome-subtitle-label", _("Open the File menu and create a new connection to start a terminal session."));
+    welcome_page_update_label_by_name(page, "welcome-serial-label", _("Serial"));
+    welcome_page_update_label_by_name(page, "welcome-ssh-label", _("SSH"));
+    welcome_page_update_label_by_name(page, "welcome-net-label", _("Network Serial"));
+    welcome_page_update_label_by_name(page, "welcome-tips-label", _("Shortcuts: Ctrl+N for serial, Ctrl+Shift+S for SSH, Ctrl+W to close the current tab"));
 }

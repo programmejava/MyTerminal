@@ -15,6 +15,7 @@ G_DECLARE_FINAL_TYPE(SessionSidebar, session_sidebar, SESSION, SIDEBAR, GtkBox)
 
 GtkWidget *session_sidebar_new(GtkWindow *parent_window);
 void session_sidebar_reload(SessionSidebar *sidebar);
+void session_sidebar_refresh_ui(SessionSidebar *sidebar);
 
 G_END_DECLS
 

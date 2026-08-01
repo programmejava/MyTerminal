@@ -47,6 +47,7 @@ TerminalTab *my_terminal_window_get_active_terminal(MyTerminalWindow *self);
 
 /* 刷新会话侧边栏 */
 void my_terminal_window_refresh_session_sidebar(MyTerminalWindow *self);
+void my_terminal_window_refresh_ui(MyTerminalWindow *self);
 
 /* 显示 Toast 通知 */
 void my_terminal_window_show_toast(MyTerminalWindow *self, const char *message);

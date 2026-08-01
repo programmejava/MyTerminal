@@ -12,6 +12,8 @@
 #include "../app/window.h"
 #include "../ui/dialogs/alert_log_dialog.h"
 
+#include "../i18n.h"
+
 #include "../ui/widgets/serial_plotter.h"
 
 #include <gio/gio.h>
@@ -93,6 +95,19 @@ static void start_auto_logging(TerminalTab *self, gboolean force);
 static void stop_auto_logging(TerminalTab *self);
 static void on_log_toggled(GtkToggleButton *button, gpointer user_data);
 
+static gboolean
+on_search_shortcut(GtkWidget *widget,
+                   GVariant  *args G_GNUC_UNUSED,
+                   gpointer   user_data G_GNUC_UNUSED)
+{
+    if (TERMINAL_IS_TAB(widget)) {
+        terminal_tab_toggle_search(TERMINAL_TAB(widget));
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
 
 
 G_DEFINE_TYPE_WITH_PRIVATE(TerminalTab, terminal_tab, GTK_TYPE_BOX)
@@ -128,7 +143,7 @@ on_search_changed(GtkSearchEntry *entry, gpointer user_data)
         vte_terminal_search_set_regex(VTE_TERMINAL(priv->vte), priv->search_regex, 0);
         vte_terminal_search_find_next(VTE_TERMINAL(priv->vte));
     } else if (error) {
-        g_warning("搜索正则表达式错误: %s", error->message);
+        g_warning("Search regex error: %s", error->message);
         g_error_free(error);
     }
 #endif
@@ -268,7 +283,7 @@ on_timer_toggle_clicked(GtkToggleButton *button, gpointer user_data)
         int interval_ms = (int)gtk_spin_button_get_value(GTK_SPIN_BUTTON(priv->timer_spin));
         if (interval_ms < 10) interval_ms = 10;
         priv->timer_source_id = g_timeout_add(interval_ms, on_timer_send, self);
-        gtk_button_set_label(GTK_BUTTON(button), "停止");
+        gtk_button_set_label(GTK_BUTTON(button), _("Stop"));
         gtk_widget_set_sensitive(priv->timer_spin, FALSE);
     } else {
         /* 停止定时器 */
@@ -276,7 +291,7 @@ on_timer_toggle_clicked(GtkToggleButton *button, gpointer user_data)
             g_source_remove(priv->timer_source_id);
             priv->timer_source_id = 0;
         }
-        gtk_button_set_label(GTK_BUTTON(button), "定时");
+        gtk_button_set_label(GTK_BUTTON(button), _("Timer"));
         gtk_widget_set_sensitive(priv->timer_spin, TRUE);
     }
 }
@@ -439,34 +454,34 @@ terminal_tab_init(TerminalTab *self)
     gtk_widget_set_margin_bottom(priv->toolbar, 4);
     
     /* 搜索按钮 - 新增 */
-    GtkWidget *search_btn = gtk_button_new_with_label("搜索");
-    gtk_widget_set_tooltip_text(search_btn, "显示搜索栏 (Ctrl+F)");
+    GtkWidget *search_btn = gtk_button_new_with_label(_("Search"));
+    gtk_widget_set_tooltip_text(search_btn, _("Show search bar (Ctrl+F)"));
     g_signal_connect_swapped(search_btn, "clicked", G_CALLBACK(terminal_tab_toggle_search), self);
     gtk_box_append(GTK_BOX(priv->toolbar), search_btn);
     
     priv->hex_toggle = gtk_toggle_button_new_with_label("HEX");
-    gtk_widget_set_tooltip_text(priv->hex_toggle, "HEX显示模式");
+    gtk_widget_set_tooltip_text(priv->hex_toggle, _("HEX display mode"));
     g_signal_connect(priv->hex_toggle, "toggled", G_CALLBACK(on_hex_toggled), self);
     gtk_box_append(GTK_BOX(priv->toolbar), priv->hex_toggle);
     
-    priv->plotter_btn = gtk_toggle_button_new_with_label("📈 绘图");
-    gtk_widget_set_tooltip_text(priv->plotter_btn, "实时数据绘图 (CSV格式)");
+    priv->plotter_btn = gtk_toggle_button_new_with_label(_("📈 Plot"));
+    gtk_widget_set_tooltip_text(priv->plotter_btn, _("Plot live data (CSV format)"));
     g_signal_connect(priv->plotter_btn, "toggled", G_CALLBACK(on_plotter_toggled), self);
     gtk_box_append(GTK_BOX(priv->toolbar), priv->plotter_btn);
     
-    priv->clear_btn = gtk_button_new_with_label("清屏");
+    priv->clear_btn = gtk_button_new_with_label(_("Clear"));
     g_signal_connect(priv->clear_btn, "clicked", G_CALLBACK(on_clear_clicked), self);
     gtk_box_append(GTK_BOX(priv->toolbar), priv->clear_btn);
     
-    priv->log_toggle = gtk_toggle_button_new_with_label("日志");
-    gtk_widget_set_tooltip_text(priv->log_toggle, "开启/关闭日志记录");
+    priv->log_toggle = gtk_toggle_button_new_with_label(_("Log"));
+    gtk_widget_set_tooltip_text(priv->log_toggle, _("Enable or disable logging"));
     g_signal_connect(priv->log_toggle, "toggled", G_CALLBACK(on_log_toggled), self);
     gtk_box_append(GTK_BOX(priv->toolbar), priv->log_toggle);
 
     /* 编码选择 */
     const char *encodings[] = {"UTF-8", "GBK", "GB2312", "GB18030", "ISO-8859-1", NULL};
     priv->encoding_combo = gtk_drop_down_new_from_strings(encodings);
-    gtk_widget_set_tooltip_text(priv->encoding_combo, "接收数据编码");
+    gtk_widget_set_tooltip_text(priv->encoding_combo, _("Incoming data encoding"));
     gtk_widget_set_size_request(priv->encoding_combo, 100, -1);
     g_signal_connect_swapped(priv->encoding_combo, "notify::selected",
                               G_CALLBACK(on_encoding_changed), self);
@@ -476,7 +491,7 @@ terminal_tab_init(TerminalTab *self)
     
     /* 快捷键控制器 (Ctrl+F) */
     GtkShortcutTrigger *trigger = gtk_shortcut_trigger_parse_string("<Control>f");
-    GtkShortcutAction *action = gtk_callback_action_new((GtkShortcutFunc)terminal_tab_toggle_search, NULL, NULL);
+    GtkShortcutAction *action = gtk_callback_action_new(on_search_shortcut, NULL, NULL);
     GtkShortcut *shortcut = gtk_shortcut_new(trigger, action);
     GtkEventController *shortcut_controller = gtk_shortcut_controller_new();
     gtk_shortcut_controller_add_shortcut(GTK_SHORTCUT_CONTROLLER(shortcut_controller), shortcut);
@@ -497,8 +512,15 @@ terminal_tab_init(TerminalTab *self)
     vte_terminal_set_mouse_autohide(VTE_TERMINAL(priv->vte), TRUE);
     /* 输入信号 */
     g_signal_connect(priv->vte, "commit", G_CALLBACK(on_vte_commit), self);
-    
-    gtk_stack_add_named(GTK_STACK(priv->stack), priv->vte, "vte");
+
+    GtkWidget *vte_scroll = gtk_scrolled_window_new();
+    gtk_widget_set_hexpand(vte_scroll, TRUE);
+    gtk_widget_set_vexpand(vte_scroll, TRUE);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(vte_scroll),
+                                    GTK_POLICY_AUTOMATIC,
+                                    GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(vte_scroll), priv->vte);
+    gtk_stack_add_named(GTK_STACK(priv->stack), vte_scroll, "vte");
 #else
     priv->vte = NULL;
 #endif
@@ -562,12 +584,12 @@ terminal_tab_init(TerminalTab *self)
     gtk_box_append(GTK_BOX(search_box), priv->search_entry);
     
     priv->search_prev_btn = gtk_button_new_from_icon_name("go-up-symbolic");
-    gtk_widget_set_tooltip_text(priv->search_prev_btn, "上一个");
+    gtk_widget_set_tooltip_text(priv->search_prev_btn, _("Previous"));
     g_signal_connect(priv->search_prev_btn, "clicked", G_CALLBACK(on_search_prev), self);
     gtk_box_append(GTK_BOX(search_box), priv->search_prev_btn);
     
     priv->search_next_btn = gtk_button_new_from_icon_name("go-down-symbolic");
-    gtk_widget_set_tooltip_text(priv->search_next_btn, "下一个");
+    gtk_widget_set_tooltip_text(priv->search_next_btn, _("Next"));
     g_signal_connect(priv->search_next_btn, "clicked", G_CALLBACK(on_search_next), self);
     gtk_box_append(GTK_BOX(search_box), priv->search_next_btn);
     
@@ -586,7 +608,7 @@ terminal_tab_init(TerminalTab *self)
     gtk_widget_set_margin_top(send_box, 4);
     
     priv->send_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(priv->send_entry), "输入发送内容... (↑↓翻历史)");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(priv->send_entry), _("Enter data to send... (use Up/Down for history)"));
     gtk_widget_set_hexpand(priv->send_entry, TRUE);
     g_signal_connect(priv->send_entry, "activate", G_CALLBACK(on_entry_activate), self);
     
@@ -598,22 +620,22 @@ terminal_tab_init(TerminalTab *self)
     gtk_box_append(GTK_BOX(send_box), priv->send_entry);
     
     priv->send_hex_check = gtk_check_button_new_with_label("HEX");
-    gtk_widget_set_tooltip_text(priv->send_hex_check, "以HEX格式发送");
+    gtk_widget_set_tooltip_text(priv->send_hex_check, _("Send as HEX"));
     gtk_box_append(GTK_BOX(send_box), priv->send_hex_check);
     
-    priv->send_btn = gtk_button_new_with_label("发送");
+    priv->send_btn = gtk_button_new_with_label(_("Send"));
     g_signal_connect(priv->send_btn, "clicked", G_CALLBACK(on_send_clicked), self);
     gtk_box_append(GTK_BOX(send_box), priv->send_btn);
     
     /* 定时发送控件 */
     GtkAdjustment *adj = gtk_adjustment_new(1000, 10, 60000, 10, 100, 0);
     priv->timer_spin = gtk_spin_button_new(adj, 1, 0);
-    gtk_widget_set_tooltip_text(priv->timer_spin, "定时间隔 (ms)");
+    gtk_widget_set_tooltip_text(priv->timer_spin, _("Timer interval (ms)"));
     gtk_widget_set_size_request(priv->timer_spin, 70, -1);
     gtk_box_append(GTK_BOX(send_box), priv->timer_spin);
     
-    priv->timer_toggle = gtk_toggle_button_new_with_label("定时");
-    gtk_widget_set_tooltip_text(priv->timer_toggle, "开启/关闭定时发送");
+    priv->timer_toggle = gtk_toggle_button_new_with_label(_("Timer"));
+    gtk_widget_set_tooltip_text(priv->timer_toggle, _("Enable or disable timed sending"));
     g_signal_connect(priv->timer_toggle, "toggled", G_CALLBACK(on_timer_toggle_clicked), self);
     gtk_box_append(GTK_BOX(send_box), priv->timer_toggle);
     
@@ -682,7 +704,7 @@ start_auto_logging(TerminalTab *self, gboolean force)
     
     if (stream) {
         priv->log_stream = G_OUTPUT_STREAM(stream);
-        g_debug("开始自动日志: %s", full_path);
+        g_debug("Starting automatic log: %s", full_path);
         
         if (priv->log_toggle) {
             g_signal_handlers_block_by_func(priv->log_toggle, on_log_toggled, self);
@@ -690,7 +712,7 @@ start_auto_logging(TerminalTab *self, gboolean force)
             g_signal_handlers_unblock_by_func(priv->log_toggle, on_log_toggled, self);
         }
     } else {
-        g_warning("无法创建日志文件: %s", full_path);
+        g_warning("Unable to create log file: %s", full_path);
     }
 
     g_object_unref(file);
@@ -831,8 +853,7 @@ check_keyword_alerts(TerminalTab *self, const char *text)
     
     GPtrArray *alerts = app_config_get_keyword_alerts(config);
     if (!alerts || alerts->len == 0) return FALSE;
-    
-    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+
     gboolean found = FALSE;
     
     for (guint i = 0; i < alerts->len; i++) {
@@ -846,8 +867,8 @@ check_keyword_alerts(TerminalTab *self, const char *text)
             found = TRUE;
             
             /* 控制台输出警告 (始终输出，作为反馈) */
-            g_message("⚠️ 关键词告警: 在 [%s] 中检测到关键词 '%s'", 
-                     conn_id ? conn_id : "终端", alert->keyword);
+            g_message("Keyword alert: detected '%s' in [%s]",
+                     alert->keyword, conn_id ? conn_id : "Terminal");
             
             /* 记录到警报日志 */
             alert_log_add(conn_id, alert->keyword, NULL);
@@ -856,8 +877,8 @@ check_keyword_alerts(TerminalTab *self, const char *text)
             {
                 GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(self));
                 if (root && MY_TERMINAL_IS_WINDOW(root)) {
-                    char *toast_msg = g_strdup_printf("⚠️ 关键词告警: 在 [%s] 中检测到 '%s'",
-                                                      conn_id ? conn_id : "终端", alert->keyword);
+                    char *toast_msg = g_strdup_printf(_("Keyword alert: detected '%s' in [%s]"),
+                                                      alert->keyword, conn_id ? conn_id : _("Terminal"));
                     my_terminal_window_show_toast(MY_TERMINAL_WINDOW(root), toast_msg);
                     g_free(toast_msg);
                 }
@@ -865,9 +886,9 @@ check_keyword_alerts(TerminalTab *self, const char *text)
             
             /* 发送桌面通知 (需要 freedesktop notifications 服务) */
             if (alert->notify) {
-                char *title = g_strdup_printf("关键词告警: %s", alert->keyword);
-                char *body = g_strdup_printf("在 %s 中检测到关键词", 
-                                             conn_id ? conn_id : "终端");
+                char *title = g_strdup_printf(_("Keyword alert: %s"), alert->keyword);
+                char *body = g_strdup_printf(_("Detected in %s"),
+                                             conn_id ? conn_id : _("Terminal"));
                 
                 GNotification *notification = g_notification_new(title);
                 g_notification_set_body(notification, body);
@@ -1050,7 +1071,7 @@ terminal_tab_append_data(TerminalTab *self, const guint8 *data, gsize len, gbool
             /* 这里的逻辑比较复杂，因为我们需要弹窗选择保存路径 */
             /* 但这是一个异步回调，不能阻塞 */
             /* TODO: 发出信号或异步调用 Window 来处理 */
-            g_message("检测到 ZMODEM 下载请求");
+            g_message("Detected ZMODEM download request");
             
             /* 临时：通知用户，但还没有完全实现自动接收流程 */
             /* 因为需要获取 save_dir，这需要 UI 交互 */

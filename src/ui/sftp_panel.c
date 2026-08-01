@@ -9,6 +9,8 @@
 #include <sys/stat.h>
 #include <dirent.h>
 
+#include "../i18n.h"
+
 struct _SftpPanel {
     GtkBox parent_instance;
     
@@ -106,7 +108,7 @@ sftp_panel_class_init(SftpPanelClass *klass)
 
 /* 创建文件行 (通用) */
 static GtkWidget *
-create_file_row_common(const char *name, gboolean is_dir, guint64 size, time_t mtime)
+create_file_row_common(const char *name, gboolean is_dir, guint64 size, time_t mtime G_GNUC_UNUSED)
 {
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_margin_start(box, 4);
@@ -157,12 +159,12 @@ create_panel_header(const char *title, GtkWidget **path_entry,
     GtkWidget *toolbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
     
     GtkWidget *up_btn = gtk_button_new_from_icon_name("go-up-symbolic");
-    gtk_widget_set_tooltip_text(up_btn, "上级目录");
+    gtk_widget_set_tooltip_text(up_btn, _("Parent directory"));
     if (up_callback) g_signal_connect(up_btn, "clicked", up_callback, user_data);
     gtk_box_append(GTK_BOX(toolbar), up_btn);
     
     GtkWidget *refresh_btn = gtk_button_new_from_icon_name("view-refresh-symbolic");
-    gtk_widget_set_tooltip_text(refresh_btn, "刷新");
+    gtk_widget_set_tooltip_text(refresh_btn, _("Refresh"));
     if (refresh_callback) g_signal_connect(refresh_btn, "clicked", refresh_callback, user_data);
     gtk_box_append(GTK_BOX(toolbar), refresh_btn);
     
@@ -277,7 +279,7 @@ sftp_panel_init(SftpPanel *self)
     GtkWidget *local_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_set_hexpand(local_box, TRUE);
     
-    GtkWidget *local_header = create_panel_header("本地文件", &self->local_path_entry,
+    GtkWidget *local_header = create_panel_header(_("Local Files"), &self->local_path_entry,
                                                   G_CALLBACK(on_local_up_clicked),
                                                   G_CALLBACK(on_local_refresh_clicked), self);
     g_signal_connect(self->local_path_entry, "activate", G_CALLBACK(on_local_path_activated), self);
@@ -299,13 +301,13 @@ sftp_panel_init(SftpPanel *self)
     gtk_widget_set_valign(transfer_box, GTK_ALIGN_CENTER);
     
     GtkWidget *upload_btn = gtk_button_new_from_icon_name("go-next-symbolic");
-    gtk_widget_set_tooltip_text(upload_btn, "上传到远程 →");
+    gtk_widget_set_tooltip_text(upload_btn, _("Upload to remote ->"));
     gtk_widget_add_css_class(upload_btn, "suggested-action");
     g_signal_connect(upload_btn, "clicked", G_CALLBACK(on_upload_clicked), self);
     gtk_box_append(GTK_BOX(transfer_box), upload_btn);
     
     GtkWidget *download_btn = gtk_button_new_from_icon_name("go-previous-symbolic");
-    gtk_widget_set_tooltip_text(download_btn, "← 下载到本地");
+    gtk_widget_set_tooltip_text(download_btn, _("<- Download to local"));
     gtk_widget_add_css_class(download_btn, "suggested-action");
     g_signal_connect(download_btn, "clicked", G_CALLBACK(on_download_clicked), self);
     gtk_box_append(GTK_BOX(transfer_box), download_btn);
@@ -316,7 +318,7 @@ sftp_panel_init(SftpPanel *self)
     GtkWidget *remote_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_set_hexpand(remote_box, TRUE);
     
-    GtkWidget *remote_header = create_panel_header("远程文件 (SSH)", &self->remote_path_entry,
+    GtkWidget *remote_header = create_panel_header(_("Remote Files (SSH)"), &self->remote_path_entry,
                                                    G_CALLBACK(on_remote_up_clicked),
                                                    G_CALLBACK(on_remote_refresh_clicked), self);
     g_signal_connect(self->remote_path_entry, "activate", G_CALLBACK(on_remote_path_activated), self);
@@ -339,12 +341,12 @@ sftp_panel_init(SftpPanel *self)
     /* 进度条 */
     self->progress_bar = gtk_progress_bar_new();
     gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(self->progress_bar), TRUE);
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), "就绪");
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), _("Ready"));
     gtk_widget_set_visible(self->progress_bar, FALSE);
     gtk_box_append(GTK_BOX(self), self->progress_bar);
     
     /* 状态栏 */
-    self->status_label = gtk_label_new("选择文件后点击箭头按钮进行传输");
+    self->status_label = gtk_label_new(_("Select a file, then click an arrow button to transfer it"));
     gtk_widget_set_halign(self->status_label, GTK_ALIGN_START);
     gtk_widget_set_opacity(self->status_label, 0.7);
     gtk_box_append(GTK_BOX(self), self->status_label);
@@ -367,7 +369,7 @@ refresh_local_list(SftpPanel *self)
     
     DIR *dir = opendir(self->local_path);
     if (!dir) {
-        GtkWidget *err = gtk_label_new("无法读取目录");
+        GtkWidget *err = gtk_label_new(_("Unable to read directory"));
         gtk_list_box_append(GTK_LIST_BOX(self->local_list_box), err);
         return;
     }
@@ -429,7 +431,7 @@ refresh_remote_list(SftpPanel *self)
     gtk_editable_set_text(GTK_EDITABLE(self->remote_path_entry), self->remote_path);
     
     if (!self->client || !sftp_client_is_connected(self->client)) {
-        GtkWidget *empty = gtk_label_new("未连接SFTP服务器");
+        GtkWidget *empty = gtk_label_new(_("Not connected to an SFTP server"));
         gtk_list_box_append(GTK_LIST_BOX(self->remote_list_box), empty);
         return;
     }
@@ -438,7 +440,7 @@ refresh_remote_list(SftpPanel *self)
     GPtrArray *files = sftp_client_list_dir(self->client, self->remote_path, &error);
     
     if (!files) {
-        GtkWidget *err = gtk_label_new(error ? error->message : "无法读取目录");
+        GtkWidget *err = gtk_label_new(error ? error->message : _("Unable to read directory"));
         gtk_list_box_append(GTK_LIST_BOX(self->remote_list_box), err);
         g_clear_error(&error);
         return;
@@ -580,13 +582,13 @@ on_transfer_complete(GObject *source_object G_GNUC_UNUSED,
         char *speed_str = sftp_format_size((guint64)speed);
         char *size_str = sftp_format_size(data->file_size);
         
-        const char *action = data->is_upload ? "上传" : "下载";
-        char *msg = g_strdup_printf("%s完成: %s (用时 %.1f秒, 平均 %s/s)", 
+        const char *action = data->is_upload ? _("Upload") : _("Download");
+        char *msg = g_strdup_printf(_("%s completed: %s (%.1f s, average %s/s)"),
                                     action, g_path_get_basename(data->local_path), 
                                     elapsed_sec, speed_str);
         gtk_label_set_text(GTK_LABEL(self->status_label), msg);
         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(self->progress_bar), 1.0);
-        gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), "完成");
+        gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), _("Completed"));
         
         g_free(speed_str);
         g_free(size_str);
@@ -599,10 +601,10 @@ on_transfer_complete(GObject *source_object G_GNUC_UNUSED,
             refresh_local_list(self);
         }
     } else {
-        const char *action = data->is_upload ? "上传" : "下载";
-        char *msg = g_strdup_printf("%s失败: %s", action, error ? error->message : "未知错误");
+        const char *action = data->is_upload ? _("Upload") : _("Download");
+        char *msg = g_strdup_printf(_("%s failed: %s"), action, error ? error->message : _("Unknown error"));
         gtk_label_set_text(GTK_LABEL(self->status_label), msg);
-        gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), "失败");
+        gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), _("Failed"));
         g_free(msg);
         g_clear_error(&error);
     }
@@ -643,19 +645,19 @@ on_upload_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     SftpPanel *self = SFTP_PANEL(user_data);
     
     if (!self->client || !sftp_client_is_connected(self->client)) {
-        gtk_label_set_text(GTK_LABEL(self->status_label), "错误: 未连接SFTP");
+        gtk_label_set_text(GTK_LABEL(self->status_label), _("Error: not connected to SFTP"));
         return;
     }
     
     GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(self->local_list_box));
     if (!row) {
-        gtk_label_set_text(GTK_LABEL(self->status_label), "请在左侧选择要上传的文件");
+        gtk_label_set_text(GTK_LABEL(self->status_label), _("Select a file to upload on the left"));
         return;
     }
     
     LocalFileInfo *info = g_object_get_data(G_OBJECT(row), "file-info");
     if (!info || info->is_dir) {
-        gtk_label_set_text(GTK_LABEL(self->status_label), "请选择文件 (不支持上传目录)");
+        gtk_label_set_text(GTK_LABEL(self->status_label), _("Select a file only; directory uploads are not supported"));
         return;
     }
     
@@ -675,8 +677,8 @@ on_upload_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     /* 显示进度条 */
     gtk_widget_set_visible(self->progress_bar, TRUE);
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(self->progress_bar), 0);
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), "准备上传...");
-    gtk_label_set_text(GTK_LABEL(self->status_label), "正在上传...");
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), _("Preparing upload..."));
+    gtk_label_set_text(GTK_LABEL(self->status_label), _("Uploading..."));
     
     /* 创建并运行异步任务 */
     GTask *task = g_task_new(self, self->cancellable, on_transfer_complete, data);
@@ -692,19 +694,19 @@ on_download_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     SftpPanel *self = SFTP_PANEL(user_data);
     
     if (!self->client || !sftp_client_is_connected(self->client)) {
-        gtk_label_set_text(GTK_LABEL(self->status_label), "错误: 未连接SFTP");
+        gtk_label_set_text(GTK_LABEL(self->status_label), _("Error: not connected to SFTP"));
         return;
     }
     
     GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(self->remote_list_box));
     if (!row) {
-        gtk_label_set_text(GTK_LABEL(self->status_label), "请在右侧选择要下载的文件");
+        gtk_label_set_text(GTK_LABEL(self->status_label), _("Select a file to download on the right"));
         return;
     }
     
     SftpFileInfo *info = g_object_get_data(G_OBJECT(row), "file-info");
     if (!info || info->is_dir) {
-        gtk_label_set_text(GTK_LABEL(self->status_label), "请选择文件 (不支持下载目录)");
+        gtk_label_set_text(GTK_LABEL(self->status_label), _("Select a file only; directory downloads are not supported"));
         return;
     }
     
@@ -724,8 +726,8 @@ on_download_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     /* 显示进度条 */
     gtk_widget_set_visible(self->progress_bar, TRUE);
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(self->progress_bar), 0);
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), "准备下载...");
-    gtk_label_set_text(GTK_LABEL(self->status_label), "正在下载...");
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(self->progress_bar), _("Preparing download..."));
+    gtk_label_set_text(GTK_LABEL(self->status_label), _("Downloading..."));
     
     /* 创建并运行异步任务 */
     GTask *task = g_task_new(self, self->cancellable, on_transfer_complete, data);
@@ -760,7 +762,7 @@ sftp_panel_connect(SftpPanel *self, ssh_session session, GError **error)
     self->remote_path = g_strdup("/home");
     
     refresh_remote_list(self);
-    gtk_label_set_text(GTK_LABEL(self->status_label), "SFTP 已连接 - 选择文件后点击箭头传输");
+    gtk_label_set_text(GTK_LABEL(self->status_label), _("SFTP connected. Select a file and click an arrow to transfer it"));
     
     return TRUE;
 }
@@ -783,7 +785,7 @@ sftp_panel_disconnect(SftpPanel *self)
     }
     
     if (self->status_label) {
-        gtk_label_set_text(GTK_LABEL(self->status_label), "未连接");
+        gtk_label_set_text(GTK_LABEL(self->status_label), _("Disconnected"));
     }
 }
 
@@ -803,7 +805,7 @@ sftp_panel_connect_with_credentials(SftpPanel *self,
     /* 创建新的SSH会话 */
     self->own_session = ssh_new();
     if (!self->own_session) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "无法创建SSH会话");
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", _("Unable to create SSH session"));
         return FALSE;
     }
     
@@ -816,7 +818,7 @@ sftp_panel_connect_with_credentials(SftpPanel *self,
     int rc = ssh_connect(self->own_session);
     if (rc != SSH_OK) {
         g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, 
-                    "SSH连接失败: %s", ssh_get_error(self->own_session));
+                    "%s: %s", _("SSH connection failed"), ssh_get_error(self->own_session));
         ssh_free(self->own_session);
         self->own_session = NULL;
         return FALSE;
@@ -826,7 +828,7 @@ sftp_panel_connect_with_credentials(SftpPanel *self,
     rc = ssh_userauth_password(self->own_session, NULL, password);
     if (rc != SSH_AUTH_SUCCESS) {
         g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                    "SSH认证失败: %s", ssh_get_error(self->own_session));
+                    "%s: %s", _("SSH authentication failed"), ssh_get_error(self->own_session));
         ssh_disconnect(self->own_session);
         ssh_free(self->own_session);
         self->own_session = NULL;
@@ -850,7 +852,7 @@ sftp_panel_connect_with_credentials(SftpPanel *self,
     
     refresh_remote_list(self);
     gtk_label_set_text(GTK_LABEL(self->status_label), 
-                       "SFTP 已连接 (独立会话) - 可同时操作终端");
+                       _("SFTP connected (separate session). Terminal and file operations can run together"));
     
     return TRUE;
 }

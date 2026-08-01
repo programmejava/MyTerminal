@@ -1,6 +1,7 @@
 # 源文件列表
 myterminal_sources = files(
   'main.c',
+  'i18n.c',
   'app/application.c',
   'app/window.c',
   'ui/menubar.c',
@@ -11,6 +12,7 @@ myterminal_sources = files(
   'ui/dialogs/ssh_dialog.c',
   'ui/dialogs/netserial_dialog.c',
   'ui/dialogs/forward_dialog.c',
+  'ui/dialogs/dialog_utils.c',
   'ui/dialogs/settings_dialog.c',
   'terminal/terminal_tab.c',
   'terminal/serial_terminal.c',

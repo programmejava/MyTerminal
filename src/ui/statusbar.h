@@ -18,10 +18,16 @@ G_DECLARE_FINAL_TYPE(Statusbar, statusbar, MY_TERMINAL, STATUSBAR, GtkBox)
 
 GtkWidget *statusbar_new(void);
 void statusbar_set_status(Statusbar *self, const char *status);
+
+#define STATUSBAR_STATUS_DISCONNECTED "disconnected"
+#define STATUSBAR_STATUS_CONNECTING "connecting"
+#define STATUSBAR_STATUS_CONNECTED "connected"
+
 void statusbar_set_connection_info(Statusbar *self, const char *info);
 void statusbar_set_rx_count(Statusbar *self, guint64 count);
 void statusbar_set_tx_count(Statusbar *self, guint64 count);
 void statusbar_set_logging(Statusbar *self, gboolean enabled);
+void statusbar_refresh_texts(Statusbar *self);
 void statusbar_reset_counts(Statusbar *self);
 
 G_END_DECLS

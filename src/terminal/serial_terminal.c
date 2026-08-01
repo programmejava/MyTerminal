@@ -5,6 +5,10 @@
 
 #include "serial_terminal.h"
 #include "../connection/serial_port.h"
+#include "../i18n.h"
+
+#include <errno.h>
+#include <glib/gstdio.h>
 
 #define RECONNECT_INTERVAL_MS 3000  /* 自动重连间隔 3 秒 */
 
@@ -84,7 +88,7 @@ on_dtr_toggled(GtkToggleButton *btn, gpointer user_data)
         serial_port_set_dtr(self->port, active);
     }
     gtk_widget_set_tooltip_text(GTK_WIDGET(btn),
-        active ? "DTR: 高电平 (点击拉低)" : "DTR: 低电平 (点击拉高)");
+        active ? _("DTR: high level (click to drive low)") : _("DTR: low level (click to drive high)"));
 }
 
 static void
@@ -96,7 +100,7 @@ on_rts_toggled(GtkToggleButton *btn, gpointer user_data)
         serial_port_set_rts(self->port, active);
     }
     gtk_widget_set_tooltip_text(GTK_WIDGET(btn),
-        active ? "RTS: 高电平 (点击拉低)" : "RTS: 低电平 (点击拉高)");
+        active ? _("RTS: high level (click to drive low)") : _("RTS: low level (click to drive high)"));
 }
 
 static void
@@ -116,13 +120,62 @@ serial_terminal_class_init(SerialTerminalClass *klass)
 
 static gboolean do_reconnect(gpointer user_data);
 
+static char
+serial_parity_to_char(int parity)
+{
+    switch (parity) {
+        case 1: return 'O';
+        case 2: return 'E';
+        case 3: return 'M';
+        case 4: return 'S';
+        default: return 'N';
+    }
+}
+
+static void
+append_serial_open_failure_reason(TerminalTab *tab, const SerialConfig *config)
+{
+    if (!tab || !config || !config->port_name) {
+        terminal_tab_append_text(tab, _("Error: unable to open serial port\n"));
+        return;
+    }
+
+    if (!g_file_test(config->port_name, G_FILE_TEST_EXISTS)) {
+        char *msg = g_strdup_printf(_("Error: serial device does not exist: %s\n"), config->port_name);
+        terminal_tab_append_text(tab, msg);
+        g_free(msg);
+        return;
+    }
+
+    if (g_access(config->port_name, R_OK | W_OK) != 0) {
+        int saved_errno = errno;
+        if (saved_errno == EACCES || saved_errno == EPERM) {
+            char *msg = g_strdup_printf(
+                _("Error: unable to open serial port %s\n"
+                  "Reason: the current user does not have read/write permission for this device\n"
+                  "Action: add the user to the dialout group, or configure a udev rule for this device and log in again\n"),
+                config->port_name);
+            terminal_tab_append_text(tab, msg);
+            g_free(msg);
+            return;
+        }
+    }
+
+    char *msg = g_strdup_printf(
+        _("Error: unable to open serial port %s\n"
+          "Possible reasons: the device is busy, the parameters are unsupported, or the device was just disconnected\n"),
+        config->port_name);
+    terminal_tab_append_text(tab, msg);
+    g_free(msg);
+}
+
 static void
 start_reconnect_timer(SerialTerminal *self)
 {
     if (!self->auto_reconnect) return;
     if (self->reconnect_source_id > 0) return;
     
-    char *msg = g_strdup_printf("\n[自动重连] 将在 %d 秒后重试...\n",
+    char *msg = g_strdup_printf(_("\n[Auto reconnect] Retrying in %d seconds...\n"),
                                 RECONNECT_INTERVAL_MS / 1000);
     terminal_tab_append_text(TERMINAL_TAB(self), msg);
     g_free(msg);
@@ -149,7 +202,7 @@ on_data_available(gpointer user_data)
         serial_port_close(self->port);
         serial_port_free(self->port);
         self->port = NULL;
-        terminal_tab_append_text(TERMINAL_TAB(self), "\n[串口断开]\n");
+        terminal_tab_append_text(TERMINAL_TAB(self), _("\n[Serial disconnected]\n"));
         start_reconnect_timer(self);
         return G_SOURCE_REMOVE;
     }
@@ -165,7 +218,7 @@ do_reconnect(gpointer user_data)
     
     if (!self->auto_reconnect) return G_SOURCE_REMOVE;
     
-    terminal_tab_append_text(TERMINAL_TAB(self), "[自动重连] 正在尝试重新连接...\n");
+    terminal_tab_append_text(TERMINAL_TAB(self), _("[Auto reconnect] Attempting to reconnect...\n"));
     
     if (!serial_terminal_connect(TERMINAL_TAB(self))) {
         /* 连接失败，继续等待下一轮 */
@@ -196,17 +249,17 @@ serial_terminal_connect(TerminalTab *tab)
     self->port = serial_port_new();
     
     if (!serial_port_open(self->port, self->config)) {
-        terminal_tab_append_text(tab, "错误: 无法打开串口\n");
+        append_serial_open_failure_reason(tab, self->config);
         serial_port_free(self->port);
         self->port = NULL;
         return FALSE;
     }
     
-    char *info = g_strdup_printf("已连接: %s @ %d %d%c%d\n",
+    char *info = g_strdup_printf(_("Connected: %s @ %d %d%c%d\n"),
                                   self->config->port_name,
                                   self->config->baud_rate,
                                   self->config->data_bits,
-                                  "NOE"[self->config->parity],
+                                  serial_parity_to_char(self->config->parity),
                                   self->config->stop_bits);
     terminal_tab_append_text(tab, info);
     g_free(info);
@@ -239,7 +292,7 @@ serial_terminal_disconnect(TerminalTab *tab)
         serial_port_close(self->port);
         serial_port_free(self->port);
         self->port = NULL;
-        terminal_tab_append_text(tab, "\n已断开连接\n");
+        terminal_tab_append_text(tab, _("\nDisconnected\n"));
     }
 }
 
@@ -276,12 +329,12 @@ serial_terminal_new(const SerialConfig *config)
         gtk_box_append(GTK_BOX(toolbar), sep);
 
         self->dtr_btn = gtk_toggle_button_new_with_label("DTR");
-        gtk_widget_set_tooltip_text(self->dtr_btn, "DTR: 低电平 (点击拉高)");
+        gtk_widget_set_tooltip_text(self->dtr_btn, _("DTR: low level (click to drive high)"));
         g_signal_connect(self->dtr_btn, "toggled", G_CALLBACK(on_dtr_toggled), self);
         gtk_box_append(GTK_BOX(toolbar), self->dtr_btn);
 
         self->rts_btn = gtk_toggle_button_new_with_label("RTS");
-        gtk_widget_set_tooltip_text(self->rts_btn, "RTS: 低电平 (点击拉高)");
+        gtk_widget_set_tooltip_text(self->rts_btn, _("RTS: low level (click to drive high)"));
         g_signal_connect(self->rts_btn, "toggled", G_CALLBACK(on_rts_toggled), self);
         gtk_box_append(GTK_BOX(toolbar), self->rts_btn);
     }

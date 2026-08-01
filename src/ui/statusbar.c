@@ -5,6 +5,8 @@
 
 #include "statusbar.h"
 
+#include "../i18n.h"
+
 struct _Statusbar {
     GtkBox parent_instance;
     
@@ -18,6 +20,7 @@ struct _Statusbar {
     guint64 rx_count;
     guint64 tx_count;
     gboolean logging;
+    const char *current_status;
 };
 
 G_DEFINE_TYPE(Statusbar, statusbar, GTK_TYPE_BOX)
@@ -79,7 +82,7 @@ statusbar_init(Statusbar *self)
     gtk_box_append(GTK_BOX(self), self->status_icon);
     
     /* 状态文本 */
-    self->status_label = gtk_label_new("未连接");
+    self->status_label = gtk_label_new(_("Disconnected"));
     gtk_widget_set_margin_start(self->status_label, 4);
     gtk_box_append(GTK_BOX(self), self->status_label);
     
@@ -110,7 +113,7 @@ statusbar_init(Statusbar *self)
     gtk_box_append(GTK_BOX(self), create_separator());
     
     /* 日志状态 */
-    self->log_label = gtk_label_new("日志: OFF");
+    self->log_label = gtk_label_new(_("Log: OFF"));
     gtk_widget_add_css_class(self->log_label, "log-disabled");
     gtk_box_append(GTK_BOX(self), self->log_label);
     
@@ -118,6 +121,7 @@ statusbar_init(Statusbar *self)
     self->rx_count = 0;
     self->tx_count = 0;
     self->logging = FALSE;
+    self->current_status = STATUSBAR_STATUS_DISCONNECTED;
 }
 
 static void
@@ -134,25 +138,33 @@ statusbar_new(void)
 void
 statusbar_set_status(Statusbar *self, const char *status)
 {
-    gtk_label_set_text(GTK_LABEL(self->status_label), status);
+    const char *label = status;
     
     /* 根据状态更新图标和颜色 */
-    if (g_strcmp0(status, "已连接") == 0) {
+    if (g_strcmp0(status, STATUSBAR_STATUS_CONNECTED) == 0) {
+        label = _("Connected");
         gtk_image_set_from_icon_name(GTK_IMAGE(self->status_icon), "network-transmit-receive-symbolic");
         gtk_widget_remove_css_class(self->status_label, "status-disconnected");
         gtk_widget_remove_css_class(self->status_label, "status-connecting");
         gtk_widget_add_css_class(self->status_label, "status-connected");
-    } else if (g_strcmp0(status, "连接中...") == 0) {
+    } else if (g_strcmp0(status, STATUSBAR_STATUS_CONNECTING) == 0) {
+        label = _("Connecting..." );
         gtk_image_set_from_icon_name(GTK_IMAGE(self->status_icon), "network-idle-symbolic");
         gtk_widget_remove_css_class(self->status_label, "status-connected");
         gtk_widget_remove_css_class(self->status_label, "status-disconnected");
         gtk_widget_add_css_class(self->status_label, "status-connecting");
     } else {
+        if (!label || g_strcmp0(status, STATUSBAR_STATUS_DISCONNECTED) == 0) {
+            label = _("Disconnected");
+        }
         gtk_image_set_from_icon_name(GTK_IMAGE(self->status_icon), "network-offline-symbolic");
         gtk_widget_remove_css_class(self->status_label, "status-connected");
         gtk_widget_remove_css_class(self->status_label, "status-connecting");
         gtk_widget_add_css_class(self->status_label, "status-disconnected");
     }
+
+    self->current_status = status;
+    gtk_label_set_text(GTK_LABEL(self->status_label), label);
 }
 
 void
@@ -183,7 +195,7 @@ void
 statusbar_set_logging(Statusbar *self, gboolean enabled)
 {
     self->logging = enabled;
-    gtk_label_set_text(GTK_LABEL(self->log_label), enabled ? "日志: ON" : "日志: OFF");
+    gtk_label_set_text(GTK_LABEL(self->log_label), enabled ? _("Log: ON") : _("Log: OFF"));
     
     if (enabled) {
         gtk_widget_remove_css_class(self->log_label, "log-disabled");
@@ -192,6 +204,17 @@ statusbar_set_logging(Statusbar *self, gboolean enabled)
         gtk_widget_remove_css_class(self->log_label, "log-enabled");
         gtk_widget_add_css_class(self->log_label, "log-disabled");
     }
+}
+
+void
+statusbar_refresh_texts(Statusbar *self)
+{
+    if (!self) return;
+
+    statusbar_set_status(self, self->current_status ? self->current_status : STATUSBAR_STATUS_DISCONNECTED);
+    statusbar_set_logging(self, self->logging);
+    statusbar_set_rx_count(self, self->rx_count);
+    statusbar_set_tx_count(self, self->tx_count);
 }
 
 void

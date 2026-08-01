@@ -34,6 +34,9 @@ void app_config_free(AppConfig *config);
 gboolean app_config_load(AppConfig *config);
 gboolean app_config_save(AppConfig *config);
 
+const char *app_config_get_ui_language(AppConfig *config);
+void app_config_set_ui_language(AppConfig *config, const char *language);
+
 /* 串口模板 */
 SerialTemplate *app_config_get_serial_template(AppConfig *config);
 void app_config_set_serial_template(AppConfig *config, const SerialTemplate *tmpl);
