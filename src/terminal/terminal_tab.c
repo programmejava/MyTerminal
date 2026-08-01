@@ -89,11 +89,34 @@ typedef struct {
     
     /* 关键词检测缓冲区 - 用于累积数据以检测跨包的关键词 */
     GString *keyword_buffer;  /* 滚动缓冲区 */
+
+    gboolean compact_mode;
 } TerminalTabPrivate;
 
 static void start_auto_logging(TerminalTab *self, gboolean force);
 static void stop_auto_logging(TerminalTab *self);
 static void on_log_toggled(GtkToggleButton *button, gpointer user_data);
+
+static gboolean
+terminal_tab_should_use_compact_mode(void)
+{
+    GdkDisplay *display = gdk_display_get_default();
+    if (!display) return FALSE;
+
+    GdkMonitor *monitor = NULL;
+    GListModel *monitors = gdk_display_get_monitors(display);
+    if (monitors && g_list_model_get_n_items(monitors) > 0) {
+        monitor = GDK_MONITOR(g_list_model_get_item(monitors, 0));
+    }
+
+    if (!GDK_IS_MONITOR(monitor)) return FALSE;
+
+    GdkRectangle geometry;
+    gdk_monitor_get_geometry(monitor, &geometry);
+    g_object_unref(monitor);
+
+    return geometry.width < 800 || geometry.height < 600;
+}
 
 static gboolean
 on_search_shortcut(GtkWidget *widget,
@@ -428,6 +451,7 @@ static void
 terminal_tab_init(TerminalTab *self)
 {
     TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    gboolean compact_mode = terminal_tab_should_use_compact_mode();
     priv->logging = TRUE;
     priv->hex_mode = FALSE;
     priv->local_echo = TRUE; /* 默认为 TRUE (适应串口) */
@@ -442,16 +466,56 @@ terminal_tab_init(TerminalTab *self)
     priv->encoding_combo = NULL;
     priv->rx_bytes = 0;
     priv->tx_bytes = 0;
+    priv->compact_mode = compact_mode;
     
     gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
-    gtk_widget_set_margin_start(GTK_WIDGET(self), 4);
-    gtk_widget_set_margin_end(GTK_WIDGET(self), 4);
-    gtk_widget_set_margin_top(GTK_WIDGET(self), 4);
-    gtk_widget_set_margin_bottom(GTK_WIDGET(self), 4);
+    gtk_widget_set_margin_start(GTK_WIDGET(self), compact_mode ? 2 : 4);
+    gtk_widget_set_margin_end(GTK_WIDGET(self), compact_mode ? 2 : 4);
+    gtk_widget_set_margin_top(GTK_WIDGET(self), compact_mode ? 2 : 4);
+    gtk_widget_set_margin_bottom(GTK_WIDGET(self), compact_mode ? 2 : 4);
+    gtk_widget_add_css_class(GTK_WIDGET(self), "terminal-tab-root");
+    if (compact_mode) {
+        gtk_widget_add_css_class(GTK_WIDGET(self), "terminal-tab-compact");
+    }
+
+    GtkCssProvider *controls_css = gtk_css_provider_new();
+    gtk_css_provider_load_from_string(controls_css,
+        ".terminal-tab-root .terminal-tab-toolbar button,"
+        ".terminal-tab-root .terminal-tab-toolbar dropdown,"
+        ".terminal-tab-root .terminal-tab-toolbar togglebutton,"
+        ".terminal-tab-root .terminal-send-box button,"
+        ".terminal-tab-root .terminal-send-box spinbutton,"
+        ".terminal-tab-root .terminal-send-box checkbutton {"
+        "    min-height: 26px;"
+        "    padding-top: 1px;"
+        "    padding-bottom: 1px;"
+        "}"
+        ".terminal-tab-root .terminal-send-box entry {"
+        "    min-height: 26px;"
+        "}"
+        ".terminal-tab-root.terminal-tab-compact .terminal-tab-toolbar button,"
+        ".terminal-tab-root.terminal-tab-compact .terminal-tab-toolbar dropdown,"
+        ".terminal-tab-root.terminal-tab-compact .terminal-tab-toolbar togglebutton {"
+        "    min-height: 20px;"
+        "    padding-top: 0;"
+        "    padding-bottom: 0;"
+        "}"
+        ".terminal-tab-root.terminal-tab-compact .terminal-send-box button,"
+        ".terminal-tab-root.terminal-tab-compact .terminal-send-box spinbutton,"
+        ".terminal-tab-root.terminal-tab-compact .terminal-send-box checkbutton,"
+        ".terminal-tab-root.terminal-tab-compact .terminal-send-box entry {"
+        "    min-height: 24px;"
+        "}");
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(),
+        GTK_STYLE_PROVIDER(controls_css),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(controls_css);
     
     /* 工具栏 */
     priv->toolbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
-    gtk_widget_set_margin_bottom(priv->toolbar, 4);
+    gtk_widget_set_margin_bottom(priv->toolbar, compact_mode ? 2 : 4);
+    gtk_widget_add_css_class(priv->toolbar, "terminal-tab-toolbar");
     
     /* 搜索按钮 - 新增 */
     GtkWidget *search_btn = gtk_button_new_with_label(_("Search"));
@@ -482,12 +546,17 @@ terminal_tab_init(TerminalTab *self)
     const char *encodings[] = {"UTF-8", "GBK", "GB2312", "GB18030", "ISO-8859-1", NULL};
     priv->encoding_combo = gtk_drop_down_new_from_strings(encodings);
     gtk_widget_set_tooltip_text(priv->encoding_combo, _("Incoming data encoding"));
-    gtk_widget_set_size_request(priv->encoding_combo, 100, -1);
+    gtk_widget_set_size_request(priv->encoding_combo, compact_mode ? 86 : 96, -1);
     g_signal_connect_swapped(priv->encoding_combo, "notify::selected",
                               G_CALLBACK(on_encoding_changed), self);
     gtk_box_append(GTK_BOX(priv->toolbar), priv->encoding_combo);
 
     gtk_box_append(GTK_BOX(self), priv->toolbar);
+
+    if (compact_mode) {
+        /* 低分辨率精简模式：隐藏顶部快捷按钮栏 */
+        gtk_widget_set_visible(priv->toolbar, FALSE);
+    }
     
     /* 快捷键控制器 (Ctrl+F) */
     GtkShortcutTrigger *trigger = gtk_shortcut_trigger_parse_string("<Control>f");
@@ -605,7 +674,8 @@ terminal_tab_init(TerminalTab *self)
     
     /* 发送区 */
     GtkWidget *send_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_widget_set_margin_top(send_box, 4);
+    gtk_widget_set_margin_top(send_box, compact_mode ? 2 : 4);
+    gtk_widget_add_css_class(send_box, "terminal-send-box");
     
     priv->send_entry = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(priv->send_entry), _("Enter data to send... (use Up/Down for history)"));
@@ -631,7 +701,7 @@ terminal_tab_init(TerminalTab *self)
     GtkAdjustment *adj = gtk_adjustment_new(1000, 10, 60000, 10, 100, 0);
     priv->timer_spin = gtk_spin_button_new(adj, 1, 0);
     gtk_widget_set_tooltip_text(priv->timer_spin, _("Timer interval (ms)"));
-    gtk_widget_set_size_request(priv->timer_spin, 70, -1);
+    gtk_widget_set_size_request(priv->timer_spin, compact_mode ? 62 : 70, -1);
     gtk_box_append(GTK_BOX(send_box), priv->timer_spin);
     
     priv->timer_toggle = gtk_toggle_button_new_with_label(_("Timer"));

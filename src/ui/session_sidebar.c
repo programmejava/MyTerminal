@@ -99,6 +99,8 @@ session_sidebar_init(SessionSidebar *self)
 {
     gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
     gtk_widget_set_size_request(GTK_WIDGET(self), 140, -1);
+    gtk_widget_set_vexpand(GTK_WIDGET(self), TRUE);
+    gtk_widget_set_valign(GTK_WIDGET(self), GTK_ALIGN_FILL);
     gtk_widget_set_margin_start(GTK_WIDGET(self), 4);
     gtk_widget_set_margin_end(GTK_WIDGET(self), 4);
     gtk_widget_set_margin_top(GTK_WIDGET(self), 4);
@@ -116,12 +118,17 @@ session_sidebar_init(SessionSidebar *self)
     GtkWidget *scroll = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll), FALSE);
+    gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(scroll), FALSE);
+    gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(scroll), 1);
     gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_widget_set_valign(scroll, GTK_ALIGN_FILL);
     
     self->list_box = gtk_list_box_new();
     gtk_list_box_set_selection_mode(GTK_LIST_BOX(self->list_box), GTK_SELECTION_SINGLE);
     gtk_widget_set_vexpand(self->list_box, TRUE);
     gtk_widget_set_hexpand(self->list_box, TRUE);
+    gtk_widget_set_valign(self->list_box, GTK_ALIGN_FILL);
     
     /* 改为双击打开 (Disable single-click activate) */
     gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(self->list_box), FALSE);

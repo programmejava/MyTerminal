@@ -80,6 +80,10 @@ G_DEFINE_TYPE(MyTerminalWindow, my_terminal_window, ADW_TYPE_APPLICATION_WINDOW)
 #define SERIAL_SCAN_INTERVAL_MS 2000
 
 static gboolean on_serial_scan_timer(gpointer user_data);
+static int get_monitor_width_for_window(GtkWindow *window);
+static int get_monitor_height_for_window(GtkWindow *window);
+static gboolean window_should_use_compact_sidebar(MyTerminalWindow *self);
+static gboolean window_should_use_compact_ui(MyTerminalWindow *self);
 
 static int
 get_monitor_width_for_window(GtkWindow *window)
@@ -115,10 +119,53 @@ get_monitor_width_for_window(GtkWindow *window)
     return geometry.width;
 }
 
+static int
+get_monitor_height_for_window(GtkWindow *window)
+{
+    GdkDisplay *display = gtk_widget_get_display(GTK_WIDGET(window));
+    GdkMonitor *monitor = NULL;
+    gboolean owns_monitor_ref = FALSE;
+
+    if (display && GTK_IS_NATIVE(window)) {
+        GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+        if (surface) {
+            monitor = gdk_display_get_monitor_at_surface(display, surface);
+        }
+    }
+
+    if (!monitor && display) {
+        GListModel *monitors = gdk_display_get_monitors(display);
+        if (monitors && g_list_model_get_n_items(monitors) > 0) {
+            monitor = GDK_MONITOR(g_list_model_get_item(monitors, 0));
+            owns_monitor_ref = (monitor != NULL);
+        }
+    }
+
+    if (!GDK_IS_MONITOR(monitor)) return 768;
+
+    GdkRectangle geometry;
+    gdk_monitor_get_geometry(monitor, &geometry);
+
+    if (owns_monitor_ref) {
+        g_object_unref(monitor);
+    }
+
+    return geometry.height;
+}
+
 static gboolean
 window_should_use_compact_sidebar(MyTerminalWindow *self)
 {
     return get_monitor_width_for_window(GTK_WINDOW(self)) <= 800;
+}
+
+static gboolean
+window_should_use_compact_ui(MyTerminalWindow *self)
+{
+    int width = get_monitor_width_for_window(GTK_WINDOW(self));
+    int height = get_monitor_height_for_window(GTK_WINDOW(self));
+
+    return width < 800 || height < 600;
 }
 
 static gboolean
@@ -247,7 +294,7 @@ my_terminal_window_refresh_ui(MyTerminalWindow *self)
     if (self->header_bar) {
         GtkWidget *title_widget = adw_header_bar_get_title_widget(ADW_HEADER_BAR(self->header_bar));
         if (title_widget) {
-            GtkWidget *new_title = adw_window_title_new(_("MyTerminal"), _("Multi-protocol terminal workspace"));
+            GtkWidget *new_title = adw_window_title_new(_("MyTerminal"), NULL);
             adw_header_bar_set_title_widget(ADW_HEADER_BAR(self->header_bar), new_title);
             gtk_widget_set_visible(new_title, TRUE);
         }
@@ -765,6 +812,7 @@ my_terminal_window_init(MyTerminalWindow *self)
     /* 设置窗口属性 */
     gtk_window_set_title(GTK_WINDOW(self), _("MyTerminal"));
     gtk_window_set_default_size(GTK_WINDOW(self), 1024, 768);
+    gtk_window_set_resizable(GTK_WINDOW(self), TRUE);
     
     /* 注册窗口动作 */
     static const GActionEntry win_entries[] = {
@@ -796,13 +844,48 @@ my_terminal_window_init(MyTerminalWindow *self)
     
     /* 主布局Box */
     self->main_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(self->main_box, "myterminal-mainbox");
+
+    GtkCssProvider *window_css = gtk_css_provider_new();
+    gtk_css_provider_load_from_string(window_css,
+        ".myterminal-mainbox headerbar {"
+        "    min-height: 24px;"
+        "    padding-top: 0;"
+        "    padding-bottom: 0;"
+        "}"
+        ".myterminal-mainbox headerbar button {"
+        "    min-height: 18px;"
+        "    padding: 0 4px;"
+        "}"
+        ".myterminal-mainbox headerbar .title {"
+        "    font-size: 0.9em;"
+        "}"
+        ".myterminal-mainbox popovermenubar {"
+        "    min-height: 28px;"
+        "}"
+        ".myterminal-mainbox.myterminal-compact-ui headerbar {"
+        "    min-height: 22px;"
+        "}"
+        ".myterminal-mainbox.myterminal-compact-ui headerbar button {"
+        "    min-height: 16px;"
+        "    padding: 0 3px;"
+        "}");
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(),
+        GTK_STYLE_PROVIDER(window_css),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(window_css);
+
+    if (window_should_use_compact_ui(self)) {
+        gtk_widget_add_css_class(self->main_box, "myterminal-compact-ui");
+    }
     
     /* 标题栏 - 使用AdwHeaderBar */
     self->header_bar = adw_header_bar_new();
     adw_header_bar_set_show_title(ADW_HEADER_BAR(self->header_bar), TRUE);
     
     /* 标题 */
-    GtkWidget *title_widget = adw_window_title_new(_("MyTerminal"), _("Multi-protocol terminal workspace"));
+    GtkWidget *title_widget = adw_window_title_new(_("MyTerminal"), NULL);
     adw_header_bar_set_title_widget(ADW_HEADER_BAR(self->header_bar), title_widget);
     
     /* 侧边栏切换按钮 */
@@ -834,7 +917,7 @@ my_terminal_window_init(MyTerminalWindow *self)
     /* 会话侧边栏 (左侧) */
     self->session_sidebar = session_sidebar_new(GTK_WINDOW(self));
     gtk_paned_set_start_child(GTK_PANED(self->paned), self->session_sidebar);
-    gtk_paned_set_shrink_start_child(GTK_PANED(self->paned), FALSE);
+    gtk_paned_set_shrink_start_child(GTK_PANED(self->paned), TRUE);
     gtk_paned_set_resize_start_child(GTK_PANED(self->paned), FALSE);
     
     int sidebar_width = 180;
@@ -850,7 +933,7 @@ my_terminal_window_init(MyTerminalWindow *self)
     gtk_widget_set_vexpand(self->content_box, TRUE);
     gtk_widget_set_hexpand(self->content_box, TRUE);
     gtk_paned_set_end_child(GTK_PANED(self->paned), self->content_box);
-    gtk_paned_set_shrink_end_child(GTK_PANED(self->paned), FALSE);
+    gtk_paned_set_shrink_end_child(GTK_PANED(self->paned), TRUE);
     gtk_paned_set_resize_end_child(GTK_PANED(self->paned), TRUE);
     
     /* Tab管理器 */
@@ -864,10 +947,10 @@ my_terminal_window_init(MyTerminalWindow *self)
     gtk_box_append(GTK_BOX(self->content_box), self->multi_exec_bar);
     
     gtk_box_append(GTK_BOX(self->content_box), self->tab_manager);
-    
-    /* 状态栏 */
+
+    /* 状态栏放在主布局底部，避免在低分辨率下被内容区挤出可视区域 */
     self->statusbar = statusbar_new();
-    gtk_box_append(GTK_BOX(self->content_box), self->statusbar);
+    gtk_box_append(GTK_BOX(self->main_box), self->statusbar);
     
     /* 设置窗口内容 - 使用 ToastOverlay 包裹以支持 Toast 通知 */
     self->toast_overlay = adw_toast_overlay_new();
@@ -884,6 +967,7 @@ my_terminal_window_init(MyTerminalWindow *self)
     /* 启动时自动打开当前已存在的串口，随后持续监测新插入串口 */
     sync_serial_ports(self, FALSE);
     self->serial_scan_timer_id = g_timeout_add(SERIAL_SCAN_INTERVAL_MS, on_serial_scan_timer, self);
+
 }
 
 static gboolean

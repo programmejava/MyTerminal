@@ -30,8 +30,8 @@ static GtkWidget *
 create_separator(void)
 {
     GtkWidget *separator = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
-    gtk_widget_set_margin_start(separator, 8);
-    gtk_widget_set_margin_end(separator, 8);
+    gtk_widget_set_margin_start(separator, 5);
+    gtk_widget_set_margin_end(separator, 5);
     return separator;
 }
 
@@ -39,10 +39,10 @@ static void
 statusbar_init(Statusbar *self)
 {
     gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_HORIZONTAL);
-    gtk_widget_set_margin_start(GTK_WIDGET(self), 8);
-    gtk_widget_set_margin_end(GTK_WIDGET(self), 8);
-    gtk_widget_set_margin_top(GTK_WIDGET(self), 4);
-    gtk_widget_set_margin_bottom(GTK_WIDGET(self), 4);
+    gtk_widget_set_margin_start(GTK_WIDGET(self), 6);
+    gtk_widget_set_margin_end(GTK_WIDGET(self), 6);
+    gtk_widget_set_margin_top(GTK_WIDGET(self), 2);
+    gtk_widget_set_margin_bottom(GTK_WIDGET(self), 2);
     
     /* 添加CSS样式 */
     gtk_widget_add_css_class(GTK_WIDGET(self), "statusbar");
@@ -52,8 +52,8 @@ statusbar_init(Statusbar *self)
         ".statusbar {"
         "    background: @theme_bg_color;"
         "    border-top: 1px solid @borders;"
-        "    padding: 2px 4px;"
-        "    font-size: 9pt;"
+        "    padding: 1px 2px;"
+        "    font-size: 8.5pt;"
         "}"
         ".status-connected {"
         "    color: #2ecc71;"

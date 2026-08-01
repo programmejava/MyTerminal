@@ -32,6 +32,29 @@ static void
 tab_manager_init(TabManager *self)
 {
     gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
+    gtk_widget_add_css_class(GTK_WIDGET(self), "myterminal-tab-manager");
+
+    GtkCssProvider *provider = gtk_css_provider_new();
+    gtk_css_provider_load_from_string(provider,
+        ".myterminal-tab-manager tabbar {"
+        "    min-height: 24px;"
+        "    padding-top: 0;"
+        "    padding-bottom: 0;"
+        "}"
+        ".myterminal-tab-manager tabbar tabbox tab {"
+        "    min-height: 22px;"
+        "    padding-top: 0;"
+        "    padding-bottom: 0;"
+        "}"
+        ".myterminal-tab-manager tabbar button {"
+        "    min-height: 18px;"
+        "    padding: 0 4px;"
+        "}");
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(),
+        GTK_STYLE_PROVIDER(provider),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
     
     /* Tab栏 */
     self->tab_bar = ADW_TAB_BAR(adw_tab_bar_new());
