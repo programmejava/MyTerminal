@@ -1049,6 +1049,41 @@ get_current_tile_container(MyTerminalWindow *self)
     return NULL;
 }
 
+/* 延后填充平铺网格的 idle 回调数据 */
+typedef struct {
+    GPtrArray *contents;
+    GtkWidget *tile;
+} TileFillData;
+
+static gboolean
+tile_fill_idle(TileFillData *fd)
+{
+    if (!fd || !fd->tile || !MY_IS_TILE_CONTAINER(fd->tile)) return G_SOURCE_REMOVE;
+
+    for (guint i = 0; fd->contents && i < fd->contents->len; i++) {
+        GtkWidget *term = g_ptr_array_index(fd->contents, i);
+        if (!term || !TERMINAL_IS_TAB(term)) continue;
+        tile_container_add_terminal(MY_TILE_CONTAINER(fd->tile), term);
+        g_object_unref(term);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static void
+tile_fill_destroy(TileFillData *fd)
+{
+    if (!fd) return;
+    if (fd->contents) {
+        /* 释放未加入网格的终端临时引用 */
+        for (guint i = 0; i < fd->contents->len; i++) {
+            GtkWidget *term = g_ptr_array_index(fd->contents, i);
+            if (term && TERMINAL_IS_TAB(term)) g_object_unref(term);
+        }
+        g_ptr_array_free(fd->contents, TRUE);
+    }
+    g_free(fd);
+}
+
 /* 网格平铺：把当前所有 tab 的终端内容搬进当前 tab 的平铺容器，并关闭其他 tab */
 static void
 do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
@@ -1076,12 +1111,13 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
 
         GtkWidget *tile = tile_container_new();
         tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
-        /* 搬运当前内容到网格 */
-        gtk_widget_unparent(cur);
-        tile_container_add_terminal(MY_TILE_CONTAINER(tile), cur);
-        /* 用 TileContainer 替换当前 tab 内容（replace 会清空所有页并重建） */
+        /* 先挂载空 tile，再搬入当前内容，确保终端 attach 时网格已显示 */
         tab_manager_replace_current_content(tm, tile);
         gtk_widget_set_visible(tile, TRUE);
+        g_object_ref(cur);
+        gtk_widget_unparent(cur);
+        tile_container_add_terminal(MY_TILE_CONTAINER(tile), cur);
+        g_object_unref(cur);
         return;
     }
 
@@ -1092,26 +1128,30 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
         return;
     }
 
-    /* 新建平铺容器 */
-    GtkWidget *tile = tile_container_new();
-    tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
-
-    /* 把所有 tab 的终端内容 unparent 并加入网格（跳过欢迎页等非终端内容） */
+    /* 先把所有终端从旧页取出并临时持有引用，防止关闭页时被销毁 */
     for (guint i = 0; i < contents->len; i++) {
         GtkWidget *term = g_ptr_array_index(contents, i);
         if (!term || !TERMINAL_IS_TAB(term)) continue;
-        /* 临时持有引用，防止 unparent 离开页后终端被销毁 */
         g_object_ref(term);
         gtk_widget_unparent(term);
-        tile_container_add_terminal(MY_TILE_CONTAINER(tile), term);
-        g_object_unref(term);
     }
 
-    /* 清空所有页并重建为单个平铺 tab */
+    /* 新建并挂载平铺容器（先挂载，保证后续 attach 时网格已显示） */
+    GtkWidget *tile = tile_container_new();
+    tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
     tab_manager_replace_current_content(tm, tile);
     gtk_widget_set_visible(tile, TRUE);
 
-    g_ptr_array_free(contents, TRUE);
+    /* 终端加入网格，需要延后一帧执行：tile 刚挂载时 grid 尚未 realized，
+     * 立即 attach 的终端无法被 map（表现为子窗口不可见）。
+     * 延后到下一事件循环后，grid 已完成 realize，attach 才能正常显示。 */
+    TileFillData *fd = g_new0(TileFillData, 1);
+    fd->contents = contents;
+    fd->tile = tile;
+    /* 使用 g_idle_add 延后填充；用销毁时清理 */
+    g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,
+                    (GSourceFunc)tile_fill_idle, fd,
+                    (GDestroyNotify)tile_fill_destroy);
 }
 
 /* 取消平铺：把网格中的终端拆分为独立 tab */
