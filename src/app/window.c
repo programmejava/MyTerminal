@@ -64,6 +64,10 @@ struct _MyTerminalWindow {
     GtkWidget *statusbar;
     GtkWidget *multi_exec_bar; /* 多终端执行栏 */
     GtkWidget *sftp_panel;     /* SFTP文件浏览器 */
+    GtkWidget *global_toolbar_box;  /* 全局顶部工具栏容器 */
+    GtkWidget *global_sendbox_box;  /* 全局底部发送栏容器 */
+    GWeakRef controls_terminal_ref; /* 当前控制栏绑定的终端（弱引用） */
+    gboolean controls_ref_init;     /* 弱引用是否已初始化 */
     
     /* 菜单 */
     GMenuModel *menubar_model;
@@ -92,6 +96,10 @@ static TileContainer *get_current_tile_container(MyTerminalWindow *self);
 static gboolean try_add_terminal_to_current_tile(MyTerminalWindow *self, GtkWidget *terminal);
 static gboolean window_should_use_compact_sidebar(MyTerminalWindow *self);
 static gboolean window_should_use_compact_ui(MyTerminalWindow *self);
+static TerminalTab *get_focused_terminal(MyTerminalWindow *self);
+static void update_global_controls(MyTerminalWindow *self);
+static void on_tile_focused_changed(TileContainer *tile, GtkWidget *focused, gpointer user_data);
+static void on_tile_terminal_close(TerminalTab *term, gpointer user_data);
 
 static int
 get_monitor_width_for_window(GtkWindow *window)
@@ -866,6 +874,16 @@ my_terminal_window_init(MyTerminalWindow *self)
         ".myterminal-mainbox.myterminal-compact-ui headerbar button {"
         "    min-height: 16px;"
         "    padding: 0 3px;"
+        "}"
+        ".myterminal-mainbox .global-terminal-toolbar {"
+        "    min-height: 30px;"
+        "    padding: 2px 4px;"
+        "    border-bottom: 1px solid alpha(@theme_fg_color, 0.08);"
+        "}"
+        ".myterminal-mainbox .global-terminal-sendbox {"
+        "    min-height: 32px;"
+        "    padding: 3px 4px;"
+        "    border-top: 1px solid alpha(@theme_fg_color, 0.08);"
         "}");
     gtk_style_context_add_provider_for_display(
         gdk_display_get_default(),
@@ -957,12 +975,24 @@ my_terminal_window_init(MyTerminalWindow *self)
     g_signal_connect(tab_view, "notify::selected-page",
                      G_CALLBACK(on_tab_selected_changed), self);
     
+    /* 全局顶部工具栏容器（显示当前聚焦终端的工具栏） */
+    self->global_toolbar_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_widget_add_css_class(self->global_toolbar_box, "global-terminal-toolbar");
+    gtk_widget_set_hexpand(self->global_toolbar_box, TRUE);
+    gtk_box_append(GTK_BOX(self->content_box), self->global_toolbar_box);
+    
     /* 多终端执行栏 (默认隐藏) */
     self->multi_exec_bar = multi_exec_bar_new(TAB_MANAGER(self->tab_manager));
     gtk_widget_set_visible(self->multi_exec_bar, FALSE);
     gtk_box_append(GTK_BOX(self->content_box), self->multi_exec_bar);
     
     gtk_box_append(GTK_BOX(self->content_box), self->tab_manager);
+    
+    /* 全局底部发送栏容器（显示当前聚焦终端的发送栏） */
+    self->global_sendbox_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_widget_add_css_class(self->global_sendbox_box, "global-terminal-sendbox");
+    gtk_widget_set_hexpand(self->global_sendbox_box, TRUE);
+    gtk_box_append(GTK_BOX(self->content_box), self->global_sendbox_box);
 
     /* 状态栏放在主布局底部，避免在低分辨率下被内容区挤出可视区域 */
     self->statusbar = statusbar_new();
@@ -976,6 +1006,11 @@ my_terminal_window_init(MyTerminalWindow *self)
     /* 添加欢迎页面 */
     GtkWidget *welcome = welcome_page_new();
     tab_manager_add_tab(TAB_MANAGER(self->tab_manager), welcome, _("Welcome"), FALSE);
+
+    /* 初始化全局控制栏（欢迎页时隐藏） */
+    self->controls_ref_init = FALSE;
+    gtk_widget_set_visible(self->global_toolbar_box, FALSE);
+    gtk_widget_set_visible(self->global_sendbox_box, FALSE);
 
     /* 状态栏字节计数定时器 (每 500ms 刷新一次) */
     self->stats_timer_id = g_timeout_add(500, on_stats_timer, self);
@@ -996,6 +1031,19 @@ on_stats_timer(gpointer user_data)
         guint64 tx = terminal_tab_get_tx_bytes(TERMINAL_TAB(tab));
         statusbar_set_rx_count(MY_TERMINAL_STATUSBAR(self->statusbar), rx);
         statusbar_set_tx_count(MY_TERMINAL_STATUSBAR(self->statusbar), tx);
+    }
+
+    /* 定时刷新平铺子窗口标题栏的连接状态 */
+    TileContainer *tile = get_current_tile_container(self);
+    if (tile) {
+        GPtrArray *terms = tile_container_get_terminals(tile);
+        for (guint i = 0; terms && i < terms->len; i++) {
+            GtkWidget *term = g_ptr_array_index(terms, i);
+            if (term && TERMINAL_IS_TAB(term)) {
+                terminal_tab_update_title(TERMINAL_TAB(term));
+            }
+        }
+        if (terms) g_ptr_array_free(terms, TRUE);
     }
     return G_SOURCE_CONTINUE;
 }
@@ -1035,6 +1083,116 @@ on_tab_selected_changed(GObject *view G_GNUC_UNUSED,
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
     refresh_statusbar_for_current_tab(self);
+    update_global_controls(self);
+}
+
+/* 平铺格子聚焦变化：刷新全局控制栏 */
+static void
+on_tile_focused_changed(TileContainer *tile G_GNUC_UNUSED,
+                        GtkWidget *focused G_GNUC_UNUSED,
+                        gpointer user_data)
+{
+    MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
+    update_global_controls(self);
+}
+
+/* 获取当前聚焦的终端：
+ * - 当前 tab 是普通终端 → 返回它
+ * - 当前 tab 是平铺容器 → 返回容器中聚焦的终端
+ * - 其他（欢迎页等）→ NULL */
+static TerminalTab *
+get_focused_terminal(MyTerminalWindow *self)
+{
+    if (!self || !self->tab_manager) return NULL;
+    GtkWidget *cur = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
+    if (!cur) return NULL;
+
+    if (MY_IS_TILE_CONTAINER(cur)) {
+        GtkWidget *focused = tile_container_get_focused(MY_TILE_CONTAINER(cur));
+        if (focused && TERMINAL_IS_TAB(focused)) {
+            return TERMINAL_TAB(focused);
+        }
+        /* 平铺容器无聚焦终端：用第一个 */
+        GPtrArray *terms = tile_container_get_terminals(MY_TILE_CONTAINER(cur));
+        TerminalTab *ret = NULL;
+        if (terms && terms->len > 0) {
+            GtkWidget *first = g_ptr_array_index(terms, 0);
+            if (first && TERMINAL_IS_TAB(first)) ret = TERMINAL_TAB(first);
+        }
+        if (terms) g_ptr_array_free(terms, TRUE);
+        return ret;
+    }
+
+    if (TERMINAL_IS_TAB(cur)) {
+        return TERMINAL_TAB(cur);
+    }
+    return NULL;
+}
+
+/* 把聚焦终端的工具栏/发送栏挂载到全局容器；若终端变化则先卸载旧的 */
+static void
+update_global_controls(MyTerminalWindow *self)
+{
+    if (!self) return;
+
+    TerminalTab *focus = get_focused_terminal(self);
+    TerminalTab *old = NULL;
+
+    /* 取出旧的弱引用（若对象已销毁则自动为 NULL） */
+    if (self->controls_ref_init) {
+        old = g_weak_ref_get(&self->controls_terminal_ref);
+    }
+
+    if (old == focus) {
+        if (old) g_object_unref(old);
+        return;
+    }
+
+    /* 卸载旧终端控制栏 */
+    if (old) {
+        GtkWidget *old_tb = terminal_tab_get_toolbar(old);
+        GtkWidget *old_sb = terminal_tab_get_send_box(old);
+        if (old_tb && GTK_IS_WIDGET(old_tb) &&
+            gtk_widget_get_parent(old_tb) == self->global_toolbar_box) {
+            gtk_box_remove(GTK_BOX(self->global_toolbar_box), old_tb);
+        }
+        if (old_sb && GTK_IS_WIDGET(old_sb) &&
+            gtk_widget_get_parent(old_sb) == self->global_sendbox_box) {
+            gtk_box_remove(GTK_BOX(self->global_sendbox_box), old_sb);
+        }
+        g_object_unref(old);
+    }
+
+    /* 挂载新终端控制栏 */
+    if (focus && GTK_IS_WIDGET(focus)) {
+        GtkWidget *tb = terminal_tab_get_toolbar(focus);
+        GtkWidget *sb = terminal_tab_get_send_box(focus);
+        if (tb && GTK_IS_WIDGET(tb) && gtk_widget_get_parent(tb) == NULL) {
+            gtk_widget_set_visible(tb, TRUE);
+            gtk_box_append(GTK_BOX(self->global_toolbar_box), tb);
+        }
+        if (sb && GTK_IS_WIDGET(sb) && gtk_widget_get_parent(sb) == NULL) {
+            gtk_widget_set_visible(sb, TRUE);
+            gtk_box_append(GTK_BOX(self->global_sendbox_box), sb);
+        }
+        gtk_widget_set_visible(self->global_toolbar_box, TRUE);
+        gtk_widget_set_visible(self->global_sendbox_box, TRUE);
+    } else {
+        gtk_widget_set_visible(self->global_toolbar_box, FALSE);
+        gtk_widget_set_visible(self->global_sendbox_box, FALSE);
+    }
+
+    /* 更新弱引用 */
+    if (focus) {
+        if (!self->controls_ref_init) {
+            g_weak_ref_init(&self->controls_terminal_ref, focus);
+            self->controls_ref_init = TRUE;
+        } else {
+            g_weak_ref_set(&self->controls_terminal_ref, focus);
+        }
+    } else if (self->controls_ref_init) {
+        g_weak_ref_set(&self->controls_terminal_ref, NULL);
+    }
 }
 
 /* 获取当前 tab 中的平铺容器（若当前 tab 内容已是 TileContainer） */
@@ -1053,6 +1211,7 @@ get_current_tile_container(MyTerminalWindow *self)
 typedef struct {
     GPtrArray *contents;
     GtkWidget *tile;
+    MyTerminalWindow *window;
 } TileFillData;
 
 static gboolean
@@ -1062,10 +1221,21 @@ tile_fill_idle(TileFillData *fd)
 
     for (guint i = 0; fd->contents && i < fd->contents->len; i++) {
         GtkWidget *term = g_ptr_array_index(fd->contents, i);
-        if (!term || !TERMINAL_IS_TAB(term)) continue;
+        if (!GTK_IS_WIDGET(term)) continue;
+        if (!TERMINAL_IS_TAB(term)) continue;
         tile_container_add_terminal(MY_TILE_CONTAINER(fd->tile), term);
+        /* 平铺模式：显示标题栏，隐藏自带控制栏（由全局接管） */
+        terminal_tab_set_tiled_mode(TERMINAL_TAB(term), TRUE);
+        terminal_tab_update_title(TERMINAL_TAB(term));
+        terminal_tab_set_title_close_callback(TERMINAL_TAB(term),
+                                              on_tile_terminal_close, fd->window);
+        /* 释放 do_tile_terminals 中的保护引用；置 NULL 标记已处理，
+         * destroy 不再释放，避免双重 unref */
         g_object_unref(term);
+        fd->contents->pdata[i] = NULL;
     }
+    /* 平铺后刷新全局控制栏（聚焦网格第一个终端） */
+    if (fd->window) update_global_controls(fd->window);
     return G_SOURCE_REMOVE;
 }
 
@@ -1074,7 +1244,7 @@ tile_fill_destroy(TileFillData *fd)
 {
     if (!fd) return;
     if (fd->contents) {
-        /* 释放未加入网格的终端临时引用 */
+        /* 释放未处理终端（idle 未运行的项）的保护引用 */
         for (guint i = 0; i < fd->contents->len; i++) {
             GtkWidget *term = g_ptr_array_index(fd->contents, i);
             if (term && TERMINAL_IS_TAB(term)) g_object_unref(term);
@@ -1114,15 +1284,35 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
         /* 先挂载空 tile，再搬入当前内容，确保终端 attach 时网格已显示 */
         tab_manager_replace_current_content(tm, tile);
         gtk_widget_set_visible(tile, TRUE);
+        /* 格子聚焦变化时刷新全局控制栏 */
+        g_signal_connect(tile, TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED,
+                         G_CALLBACK(on_tile_focused_changed), self);
         g_object_ref(cur);
         gtk_widget_unparent(cur);
         tile_container_add_terminal(MY_TILE_CONTAINER(tile), cur);
         g_object_unref(cur);
+        /* 平铺模式：显示标题栏 */
+        terminal_tab_set_tiled_mode(TERMINAL_TAB(cur), TRUE);
+        terminal_tab_update_title(TERMINAL_TAB(cur));
+        terminal_tab_set_title_close_callback(TERMINAL_TAB(cur),
+                                              on_tile_terminal_close, self);
+        update_global_controls(self);
         return;
     }
 
-    /* 收集所有 tab 的终端内容 */
-    GPtrArray *contents = tab_manager_get_all_contents(tm);
+    /* 收集所有 tab 的终端内容（只收集终端，排除欢迎页等非终端） */
+    GPtrArray *all = tab_manager_get_all_contents(tm);
+    GPtrArray *contents = NULL;
+    if (all) {
+        contents = g_ptr_array_new();
+        for (guint i = 0; i < all->len; i++) {
+            GtkWidget *term = g_ptr_array_index(all, i);
+            if (term && TERMINAL_IS_TAB(term)) {
+                g_ptr_array_add(contents, term);
+            }
+        }
+        g_ptr_array_free(all, TRUE);
+    }
     if (!contents || contents->len == 0) {
         if (contents) g_ptr_array_free(contents, TRUE);
         return;
@@ -1131,7 +1321,7 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
     /* 先把所有终端从旧页取出并临时持有引用，防止关闭页时被销毁 */
     for (guint i = 0; i < contents->len; i++) {
         GtkWidget *term = g_ptr_array_index(contents, i);
-        if (!term || !TERMINAL_IS_TAB(term)) continue;
+        if (!term) continue;
         g_object_ref(term);
         gtk_widget_unparent(term);
     }
@@ -1141,6 +1331,9 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
     tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
     tab_manager_replace_current_content(tm, tile);
     gtk_widget_set_visible(tile, TRUE);
+    /* 格子聚焦变化时刷新全局控制栏 */
+    g_signal_connect(tile, TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED,
+                     G_CALLBACK(on_tile_focused_changed), self);
 
     /* 终端加入网格，需要延后一帧执行：tile 刚挂载时 grid 尚未 realized，
      * 立即 attach 的终端无法被 map（表现为子窗口不可见）。
@@ -1148,10 +1341,37 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
     TileFillData *fd = g_new0(TileFillData, 1);
     fd->contents = contents;
     fd->tile = tile;
+    fd->window = self;
     /* 使用 g_idle_add 延后填充；用销毁时清理 */
     g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,
                     (GSourceFunc)tile_fill_idle, fd,
                     (GDestroyNotify)tile_fill_destroy);
+}
+
+/* 平铺子窗口标题栏关闭按钮：从网格移除该终端并关闭 */
+static void
+on_tile_terminal_close(TerminalTab *term, gpointer user_data)
+{
+    MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
+    if (!self || !term) return;
+
+    TileContainer *tile = get_current_tile_container(self);
+    if (!tile) return;
+
+    GtkWidget *widget = GTK_WIDGET(term);
+    /* 保护引用，避免 remove_terminal 释放数组+grid 引用后终端被销毁 */
+    g_object_ref(widget);
+    terminal_tab_disconnect(term);
+    tile_container_remove_terminal(tile, widget);
+    g_object_unref(widget);  /* remove_terminal 已释放数组引用，这里释放保护引用 */
+
+    /* 若网格已空，切换回欢迎页 */
+    if (tile_container_get_terminal_count(tile) == 0) {
+        GtkWidget *welcome = welcome_page_new();
+        tab_manager_replace_current_content(TAB_MANAGER(self->tab_manager), welcome);
+    }
+
+    update_global_controls(self);
 }
 
 /* 取消平铺：把网格中的终端拆分为独立 tab */
@@ -1171,31 +1391,44 @@ do_untile(MyTerminalWindow *self)
 
     TabManager *tm = TAB_MANAGER(self->tab_manager);
 
+    /* 先保护所有终端引用：clear 会释放数组+grid 引用，若不加保护终端会销毁 */
+    for (guint i = 0; i < terms->len; i++) {
+        GtkWidget *term = g_ptr_array_index(terms, i);
+        if (term) g_object_ref(term);
+    }
+
+    /* clear：从 grid 移除并清空数组（释放数组/grid 引用，保护引用使终端存活） */
+    tile_container_clear(tile);
+
     /* 第一个终端保留在当前 tab */
     GtkWidget *first = g_ptr_array_index(terms, 0);
-    g_object_ref(first);
-    gtk_widget_unparent(first);
+    terminal_tab_set_tiled_mode(TERMINAL_TAB(first), FALSE);
     tab_manager_replace_current_content(tm, first);
-    g_object_unref(first);
 
     /* 其余终端各开一个新 tab */
     for (guint i = 1; i < terms->len; i++) {
         GtkWidget *term = g_ptr_array_index(terms, i);
-        if (!term) continue;
-        g_object_ref(term);
-        gtk_widget_unparent(term);
-
-        const char *conn_id = NULL;
-        if (TERMINAL_IS_TAB(term)) {
-            conn_id = terminal_tab_get_connection_id(TERMINAL_TAB(term));
-        }
+        if (!term || !TERMINAL_IS_TAB(term)) continue;
+        terminal_tab_set_tiled_mode(TERMINAL_TAB(term), FALSE);
+        const char *conn_id = terminal_tab_get_connection_id(TERMINAL_TAB(term));
         char *title = conn_id && *conn_id ? g_strdup(conn_id) : g_strdup(_("Terminal"));
         tab_manager_add_tab(tm, term, title, TRUE);
-        g_object_unref(term);
         g_free(title);
     }
 
+    /* 释放引用（保护引用 + clear 转移的引用；此时每个终端已被新 tab 页持有） */
+    for (guint i = 0; i < terms->len; i++) {
+        GtkWidget *term = g_ptr_array_index(terms, i);
+        if (term) {
+            g_object_unref(term);  /* clear 转移的数组引用 */
+            g_object_unref(term);  /* 保护引用 */
+        }
+    }
+
     g_ptr_array_free(terms, TRUE);
+
+    /* 取消平铺后刷新全局控制栏 */
+    update_global_controls(self);
 }
 
 /* 新建连接时，若当前 tab 是平铺网格且未满，则将终端加入网格并返回 TRUE；
@@ -1215,6 +1448,10 @@ try_add_terminal_to_current_tile(MyTerminalWindow *self, GtkWidget *terminal)
     tile_container_add_terminal(tile, terminal);
     gtk_widget_set_visible(terminal, TRUE);
     tile_container_set_focused(tile, terminal);
+    terminal_tab_set_tiled_mode(TERMINAL_TAB(terminal), TRUE);
+    terminal_tab_update_title(TERMINAL_TAB(terminal));
+    terminal_tab_set_title_close_callback(TERMINAL_TAB(terminal),
+                                          on_tile_terminal_close, self);
     return TRUE;
 }
 
@@ -1236,6 +1473,11 @@ my_terminal_window_dispose(GObject *object)
     if (self->known_serial_ports) {
         g_hash_table_destroy(self->known_serial_ports);
         self->known_serial_ports = NULL;
+    }
+
+    if (self->controls_ref_init) {
+        g_weak_ref_clear(&self->controls_terminal_ref);
+        self->controls_ref_init = FALSE;
     }
 
     g_clear_object(&self->menubar_model);
@@ -1304,6 +1546,9 @@ my_terminal_window_add_serial_tab(MyTerminalWindow *self, SerialConfig *config)
     statusbar_set_connection_info(MY_TERMINAL_STATUSBAR(self->statusbar), info);
     statusbar_set_status(MY_TERMINAL_STATUSBAR(self->statusbar), STATUSBAR_STATUS_CONNECTED);
     g_free(info);
+
+    /* 刷新全局控制栏（新终端可能成为当前聚焦终端） */
+    update_global_controls(self);
 }
 
 void
@@ -1345,6 +1590,9 @@ my_terminal_window_add_ssh_tab(MyTerminalWindow *self, SSHConfig *config)
     char *info = g_strdup_printf("SSH: %s@%s:%d", config->username, config->hostname, config->port);
     statusbar_set_connection_info(MY_TERMINAL_STATUSBAR(self->statusbar), info);
     g_free(info);
+
+    /* 刷新全局控制栏（新终端可能成为当前聚焦终端） */
+    update_global_controls(self);
 }
 
 void
@@ -1369,6 +1617,9 @@ my_terminal_window_add_net_serial_tab_with_config(MyTerminalWindow *self, NetSer
 
     /* 连接 */
     terminal_tab_connect(TERMINAL_TAB(terminal));
+
+    /* 刷新全局控制栏 */
+    update_global_controls(self);
 }
 
 void
@@ -1389,6 +1640,9 @@ my_terminal_window_add_server_tab(MyTerminalWindow *self, ForwardConfig *config)
     
     /* 连接 */
     terminal_tab_connect(TERMINAL_TAB(terminal));
+
+    /* 刷新全局控制栏 */
+    update_global_controls(self);
 }
 
 

@@ -35,9 +35,21 @@ typedef struct {
     GtkWidget *plotter;     /* 绘图控件 */
     GtkTextBuffer *buffer;
     
+    GtkWidget *send_box;    /* 底部发送栏（窗口全局挂载） */
     GtkWidget *send_entry;
     GtkWidget *send_hex_check;
     GtkWidget *send_btn;
+    
+    /* 标题栏（平铺模式显示） */
+    GtkWidget *title_bar;
+    GtkWidget *title_label;
+    GtkWidget *title_status_label;
+    GtkWidget *title_close_btn;
+    gboolean tiled_mode;    /* 是否处于平铺模式 */
+    
+    /* 标题栏关闭按钮回调（由窗口设置） */
+    void (*title_close_cb)(TerminalTab *self, gpointer user_data);
+    gpointer title_close_cb_data;
     
     gboolean hex_mode;
     gboolean logging;
@@ -134,6 +146,17 @@ on_search_shortcut(GtkWidget *widget,
 
 
 G_DEFINE_TYPE_WITH_PRIVATE(TerminalTab, terminal_tab, GTK_TYPE_BOX)
+
+/* 标题栏关闭按钮 */
+static void
+on_title_close_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
+{
+    TerminalTab *self = TERMINAL_TAB(user_data);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    if (priv->title_close_cb) {
+        priv->title_close_cb(self, priv->title_close_cb_data);
+    }
+}
 
 /* 搜索内容变化回调 */
 static void
@@ -488,6 +511,25 @@ terminal_tab_init(TerminalTab *self)
 
     GtkCssProvider *controls_css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(controls_css,
+        ".terminal-tab-root .terminal-title-bar {"
+        "    min-height: 28px;"
+        "    padding: 2px 6px;"
+        "    background-color: alpha(@theme_fg_color, 0.06);"
+        "    border-bottom: 1px solid alpha(@theme_fg_color, 0.12);"
+        "}"
+        ".terminal-tab-root .terminal-title-name {"
+        "    font-weight: bold;"
+        "    font-size: 0.92em;"
+        "}"
+        ".terminal-tab-root .terminal-title-status {"
+        "    font-size: 0.82em;"
+        "}"
+        ".terminal-tab-root .terminal-title-connected {"
+        "    color: #2ecc71;"
+        "}"
+        ".terminal-tab-root .terminal-title-disconnected {"
+        "    color: #e74c3c;"
+        "}"
         ".terminal-tab-root .terminal-tab-toolbar button,"
         ".terminal-tab-root .terminal-tab-toolbar dropdown,"
         ".terminal-tab-root .terminal-tab-toolbar togglebutton,"
@@ -524,6 +566,9 @@ terminal_tab_init(TerminalTab *self)
     priv->toolbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
     gtk_widget_set_margin_bottom(priv->toolbar, compact_mode ? 2 : 4);
     gtk_widget_add_css_class(priv->toolbar, "terminal-tab-toolbar");
+    /* 持有引用：toolbar 不挂到自身，但需与终端同生命周期，
+     * 避免终端 dispose 时其子控件已被全局容器销毁 */
+    g_object_ref_sink(priv->toolbar);
     
     /* 搜索按钮 - 新增 */
     GtkWidget *search_btn = gtk_button_new_with_label(_("Search"));
@@ -559,8 +604,8 @@ terminal_tab_init(TerminalTab *self)
                               G_CALLBACK(on_encoding_changed), self);
     gtk_box_append(GTK_BOX(priv->toolbar), priv->encoding_combo);
 
-    gtk_box_append(GTK_BOX(self), priv->toolbar);
-
+    /* 工具栏不再挂载到自身，由窗口全局容器统一挂载当前聚焦终端的工具栏 */
+    
     if (compact_mode) {
         /* 低分辨率精简模式：隐藏顶部快捷按钮栏 */
         gtk_widget_set_visible(priv->toolbar, FALSE);
@@ -679,11 +724,38 @@ terminal_tab_init(TerminalTab *self)
     /* 快速命令栏 */
     GtkWidget *quick_bar = quick_command_bar_new(self);
     gtk_box_append(GTK_BOX(self), quick_bar);
-    
+
+    /* 标题栏（平铺模式显示；普通模式隐藏，用全局工具栏代替） */
+    priv->title_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_widget_add_css_class(priv->title_bar, "terminal-title-bar");
+    gtk_widget_set_visible(priv->title_bar, FALSE);
+
+    priv->title_label = gtk_label_new(NULL);
+    gtk_label_set_xalign(GTK_LABEL(priv->title_label), 0.0);
+    gtk_widget_set_hexpand(priv->title_label, TRUE);
+    gtk_widget_add_css_class(priv->title_label, "terminal-title-name");
+    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_label);
+
+    priv->title_status_label = gtk_label_new(NULL);
+    gtk_widget_add_css_class(priv->title_status_label, "terminal-title-status");
+    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_status_label);
+
+    priv->title_close_btn = gtk_button_new_from_icon_name("window-close-symbolic");
+    gtk_widget_add_css_class(priv->title_close_btn, "flat");
+    gtk_widget_set_tooltip_text(priv->title_close_btn, _("Close terminal"));
+    g_signal_connect(priv->title_close_btn, "clicked", G_CALLBACK(on_title_close_clicked), self);
+    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_close_btn);
+
+    gtk_box_append(GTK_BOX(self), priv->title_bar);
+    priv->tiled_mode = FALSE;
+
     /* 发送区 */
-    GtkWidget *send_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    priv->send_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *send_box = priv->send_box;
     gtk_widget_set_margin_top(send_box, compact_mode ? 2 : 4);
     gtk_widget_add_css_class(send_box, "terminal-send-box");
+    /* 持有引用：send_box 不挂到自身，但需与终端同生命周期 */
+    g_object_ref_sink(priv->send_box);
     
     priv->send_entry = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(priv->send_entry), _("Enter data to send... (use Up/Down for history)"));
@@ -717,7 +789,7 @@ terminal_tab_init(TerminalTab *self)
     g_signal_connect(priv->timer_toggle, "toggled", G_CALLBACK(on_timer_toggle_clicked), self);
     gtk_box_append(GTK_BOX(send_box), priv->timer_toggle);
     
-    gtk_box_append(GTK_BOX(self), send_box);
+    /* 发送栏不再挂载到自身，由窗口全局容器统一挂载当前聚焦终端的发送栏 */
     
     priv->hex_mode = FALSE;
     priv->hex_mode = FALSE;
@@ -813,6 +885,22 @@ terminal_tab_dispose(GObject *object)
     TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
 
     stop_auto_logging(self);
+
+    /* 释放 toolbar/send_box 引用（它们不挂到自身，由窗口全局挂载） */
+    if (priv->toolbar) {
+        if (gtk_widget_get_parent(priv->toolbar)) {
+            gtk_widget_unparent(priv->toolbar);
+        }
+        g_object_unref(priv->toolbar);
+        priv->toolbar = NULL;
+    }
+    if (priv->send_box) {
+        if (gtk_widget_get_parent(priv->send_box)) {
+            gtk_widget_unparent(priv->send_box);
+        }
+        g_object_unref(priv->send_box);
+        priv->send_box = NULL;
+    }
     
     if (priv->keyword_buffer) {
         g_string_free(priv->keyword_buffer, TRUE);
@@ -1438,6 +1526,63 @@ terminal_tab_get_toolbar(TerminalTab *self)
     g_return_val_if_fail(TERMINAL_IS_TAB(self), NULL);
     TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
     return priv->toolbar;
+}
+
+/* 发送栏访问 */
+GtkWidget *
+terminal_tab_get_send_box(TerminalTab *self)
+{
+    g_return_val_if_fail(TERMINAL_IS_TAB(self), NULL);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    return priv->send_box;
+}
+
+/* 平铺模式：显示标题栏、隐藏自身工具栏/发送栏（由窗口全局接管） */
+void
+terminal_tab_set_tiled_mode(TerminalTab *self, gboolean tiled)
+{
+    g_return_if_fail(TERMINAL_IS_TAB(self));
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+
+    priv->tiled_mode = tiled;
+    gtk_widget_set_visible(priv->title_bar, tiled);
+    if (priv->toolbar) gtk_widget_set_visible(priv->toolbar, !tiled);
+    if (priv->send_box) gtk_widget_set_visible(priv->send_box, !tiled);
+    terminal_tab_update_title(self);
+}
+
+/* 更新标题栏内容（连接名 + 连接状态） */
+void
+terminal_tab_update_title(TerminalTab *self)
+{
+    g_return_if_fail(TERMINAL_IS_TAB(self));
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+
+    const char *conn_id = priv->connection_id;
+    gtk_label_set_text(GTK_LABEL(priv->title_label),
+                       conn_id && *conn_id ? conn_id : _("Terminal"));
+
+    gboolean connected = terminal_tab_is_connected(self);
+    gtk_label_set_text(GTK_LABEL(priv->title_status_label),
+                       connected ? _("● Connected") : _("○ Disconnected"));
+    gtk_widget_add_css_class(priv->title_status_label,
+                             connected ? "terminal-title-connected"
+                                       : "terminal-title-disconnected");
+    gtk_widget_remove_css_class(priv->title_status_label,
+                             connected ? "terminal-title-disconnected"
+                                       : "terminal-title-connected");
+}
+
+/* 设置标题栏关闭按钮回调 */
+void
+terminal_tab_set_title_close_callback(TerminalTab *self,
+                                      void (*cb)(TerminalTab *, gpointer),
+                                      gpointer user_data)
+{
+    g_return_if_fail(TERMINAL_IS_TAB(self));
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    priv->title_close_cb = cb;
+    priv->title_close_cb_data = user_data;
 }
 
 /* 编码设置 */

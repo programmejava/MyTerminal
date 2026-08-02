@@ -54,10 +54,17 @@ tile_container_dispose(GObject *object)
     TileContainer *self = MY_TILE_CONTAINER(object);
 
     if (self->terminals) {
-        /* 释放数组持有的每个终端的引用 */
-        for (guint i = 0; i < self->terminals->len; i++) {
-            GtkWidget *term = g_ptr_array_index(self->terminals, i);
-            if (term) g_object_unref(term);
+        /* 逐个从 grid 移除（解除父关系，避免 "has a parent during dispose"）
+         * 并释放数组持有的引用。
+         * 引用构成：add_terminal 时数组 g_object_ref(+1)；grid attach 共享该引用，
+         * 因此这里只 unref 一次数组引用。 */
+        while (self->terminals->len > 0) {
+            GtkWidget *term = g_ptr_array_index(self->terminals, 0);
+            if (gtk_widget_get_parent(term) == self->grid) {
+                gtk_grid_remove(GTK_GRID(self->grid), term);
+            }
+            g_object_unref(term);  /* 数组引用 */
+            g_ptr_array_remove_index(self->terminals, 0);
         }
         g_ptr_array_free(self->terminals, TRUE);
         self->terminals = NULL;
@@ -71,6 +78,13 @@ tile_container_class_init(TileContainerClass *klass)
 {
     GObjectClass *object_class = G_OBJECT_CLASS(klass);
     object_class->dispose = tile_container_dispose;
+
+    /* 聚焦终端变化信号 */
+    g_signal_new(TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED,
+                 G_TYPE_FROM_CLASS(klass),
+                 G_SIGNAL_RUN_FIRST,
+                 0, NULL, NULL, NULL,
+                 G_TYPE_NONE, 1, G_TYPE_OBJECT);
 }
 
 static void
@@ -216,6 +230,22 @@ tile_container_remove_terminal(TileContainer *self, GtkWidget *terminal)
     return TRUE;
 }
 
+/* 移除所有终端并清空数组。不释放终端引用（所有权转移给调用方，
+ * 由调用方重新挂载或释放）。 */
+void
+tile_container_clear(TileContainer *self)
+{
+    g_return_if_fail(MY_IS_TILE_CONTAINER(self));
+
+    while (self->terminals->len > 0) {
+        GtkWidget *term = g_ptr_array_index(self->terminals, 0);
+        /* 从 grid 移除（释放 grid 引用），保留数组引用转移给调用方 */
+        gtk_grid_remove(GTK_GRID(self->grid), term);
+        g_ptr_array_remove_index(self->terminals, 0);
+    }
+    self->focused = NULL;
+}
+
 GPtrArray *
 tile_container_get_terminals(TileContainer *self)
 {
@@ -250,4 +280,7 @@ tile_container_set_focused(TileContainer *self, GtkWidget *terminal)
             gtk_widget_grab_focus(terminal);
         }
     }
+
+    /* 通知外部聚焦变化（窗口用它切换全局控制栏） */
+    g_signal_emit_by_name(self, TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED, terminal);
 }

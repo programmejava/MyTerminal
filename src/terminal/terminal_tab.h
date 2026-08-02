@@ -82,7 +82,22 @@ void terminal_tab_notify_user_input(TerminalTab *self, const guint8 *data, gsize
 /* 工具栏访问 - 供子类添加自定义按钮 */
 GtkWidget *terminal_tab_get_toolbar(TerminalTab *self);
 
-/* 编码设置 */
+/* 发送栏访问 - 由窗口全局挂载 */
+GtkWidget *terminal_tab_get_send_box(TerminalTab *self);
+
+/* 平铺模式：TRUE 时显示标题栏、隐藏自身工具栏/发送栏（由窗口全局接管）；
+ * FALSE 时恢复自带工具栏/发送栏。 */
+void terminal_tab_set_tiled_mode(TerminalTab *self, gboolean tiled);
+
+/* 更新标题栏内容（连接名 + 连接状态） */
+void terminal_tab_update_title(TerminalTab *self);
+
+/* 设置标题栏关闭按钮回调（平铺模式下点击关闭按钮时调用） */
+void terminal_tab_set_title_close_callback(TerminalTab *self,
+                                           void (*cb)(TerminalTab *, gpointer),
+                                           gpointer user_data);
+
+/* 设置编码 */
 void terminal_tab_set_encoding(TerminalTab *self, const char *encoding);
 const char *terminal_tab_get_encoding(TerminalTab *self);
 

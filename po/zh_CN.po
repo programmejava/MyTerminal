@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: myterminal 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-02 19:31+0800\n"
+"POT-Creation-Date: 2026-08-02 21:21+0800\n"
 "PO-Revision-Date: 2026-07-28 00:00+0000\n"
 "Last-Translator: GitHub Copilot\n"
 "Language-Team: Chinese (Simplified)\n"
@@ -14,8 +14,8 @@ msgstr ""
 
 #. 设置窗口属性
 #. 标题
-#: src/app/application.c:126 src/app/window.c:316 src/app/window.c:806
-#: src/app/window.c:885
+#: src/app/application.c:126 src/app/window.c:324 src/app/window.c:814
+#: src/app/window.c:903
 msgid "MyTerminal"
 msgstr "串口终端主程序"
 
@@ -30,110 +30,110 @@ msgstr "多功能终端程序，支持串口、SSH 和网络串口连接。"
 msgid "OK"
 msgstr "确定"
 
-#: src/app/window.c:235
+#: src/app/window.c:243
 #, c-format
 msgid ""
 "Detected serial port %s, but the current user does not have read/write "
 "permission"
 msgstr "检测到串口 %s，但当前用户无读写权限"
 
-#: src/app/window.c:262
+#: src/app/window.c:270
 #, c-format
 msgid "Detected new serial port %s and opened it using saved parameters"
 msgstr "检测到新串口 %s，已按保存参数自动打开"
 
-#: src/app/window.c:350 src/app/window.c:893
+#: src/app/window.c:358 src/app/window.c:911
 msgid "Sessions"
 msgstr "会话列表"
 
-#: src/app/window.c:380 src/app/window.c:978 src/app/window.c:1387
+#: src/app/window.c:388 src/app/window.c:1008 src/app/window.c:1691
 msgid "Welcome"
 msgstr "欢迎"
 
-#: src/app/window.c:549
+#: src/app/window.c:557
 #, c-format
 msgid "Send failed: %s"
 msgstr "发送失败: %s"
 
-#: src/app/window.c:549 src/app/window.c:714 src/terminal/net_terminal.c:111
+#: src/app/window.c:557 src/app/window.c:722 src/terminal/net_terminal.c:111
 #: src/terminal/server_terminal.c:206 src/terminal/ssh_terminal.c:357
 #: src/ui/sftp_panel.c:605
 msgid "Unknown error"
 msgstr "未知错误"
 
-#: src/app/window.c:550 src/app/window.c:715
+#: src/app/window.c:558 src/app/window.c:723
 msgid "Error"
 msgstr "错误"
 
-#: src/app/window.c:555 src/app/window.c:572 src/app/window.c:679
-#: src/app/window.c:736 src/ui/dialogs/forward_dialog.c:214
+#: src/app/window.c:563 src/app/window.c:580 src/app/window.c:687
+#: src/app/window.c:744 src/ui/dialogs/forward_dialog.c:214
 msgid "Notice"
 msgstr "提示"
 
-#: src/app/window.c:555
+#: src/app/window.c:563
 msgid "ZMODEM transfer started. Please wait for it to finish."
 msgstr "ZMODEM 发送已启动，请等待传输完成。"
 
-#: src/app/window.c:572
+#: src/app/window.c:580
 msgid "Please select a terminal tab first."
 msgstr "请先选择一个终端标签页。"
 
-#: src/app/window.c:578
+#: src/app/window.c:586
 msgid "Select a File to Send"
 msgstr "选择要发送的文件"
 
-#: src/app/window.c:679
+#: src/app/window.c:687
 msgid "Connect to an SSH server before using SFTP."
 msgstr "请先连接 SSH 服务器后再使用 SFTP。"
 
 #. 显示错误对话框
-#: src/app/window.c:714
+#: src/app/window.c:722
 #, c-format
 msgid "SFTP connection failed: %s"
 msgstr "SFTP 连接失败: %s"
 
-#: src/app/window.c:736
+#: src/app/window.c:744
 msgid "Connect to an SSH server before using port forwarding."
 msgstr "请先连接 SSH 服务器后再使用端口转发。"
 
-#: src/app/window.c:766
+#: src/app/window.c:774
 msgid "Log save path updated"
 msgstr "日志保存路径已更新"
 
-#: src/app/window.c:789
+#: src/app/window.c:797
 msgid "Select Log Directory"
 msgstr "选择日志保存目录"
 
-#: src/app/window.c:896
+#: src/app/window.c:914
 msgid "Show or hide the session sidebar"
 msgstr "显示或隐藏会话侧边栏"
 
-#: src/app/window.c:903 src/ui/menubar.c:88
+#: src/app/window.c:921 src/ui/menubar.c:88
 msgid "2×2 Grid"
 msgstr "2×2 网格"
 
-#: src/app/window.c:904 src/ui/menubar.c:89
+#: src/app/window.c:922 src/ui/menubar.c:89
 msgid "2×3 Grid"
 msgstr "2×3 网格"
 
-#: src/app/window.c:905 src/ui/menubar.c:90
+#: src/app/window.c:923 src/ui/menubar.c:90
 msgid "3×2 Grid"
 msgstr "3×2 网格"
 
-#: src/app/window.c:906 src/ui/menubar.c:91
+#: src/app/window.c:924 src/ui/menubar.c:91
 msgid "3×3 Grid"
 msgstr "3×3 网格"
 
-#: src/app/window.c:909
+#: src/app/window.c:927
 msgid "Tile terminals in a grid"
 msgstr "将终端以网格平铺显示"
 
-#: src/app/window.c:1143 src/terminal/terminal_tab.c:962
-#: src/terminal/terminal_tab.c:972
+#: src/app/window.c:1414 src/terminal/terminal_tab.c:1050
+#: src/terminal/terminal_tab.c:1060 src/terminal/terminal_tab.c:1563
 msgid "Terminal"
 msgstr "终端"
 
-#: src/app/window.c:1227 src/ui/welcome_page.c:120 src/ui/welcome_page.c:191
+#: src/app/window.c:1519 src/ui/welcome_page.c:120 src/ui/welcome_page.c:191
 msgid "Serial"
 msgstr "串口"
 
@@ -374,94 +374,106 @@ msgstr "SSH连接失败: %s\n"
 msgid "Connected to %s:%d\n"
 msgstr "已连接到 %s:%d\n"
 
-#: src/terminal/terminal_tab.c:317
+#: src/terminal/terminal_tab.c:340
 msgid "Stop"
 msgstr "停止"
 
-#: src/terminal/terminal_tab.c:325 src/terminal/terminal_tab.c:715
+#: src/terminal/terminal_tab.c:348 src/terminal/terminal_tab.c:787
 msgid "Timer"
 msgstr "定时"
 
 #. 搜索按钮 - 新增
-#: src/terminal/terminal_tab.c:529
+#: src/terminal/terminal_tab.c:574
 msgid "Search"
 msgstr "搜索"
 
-#: src/terminal/terminal_tab.c:530
+#: src/terminal/terminal_tab.c:575
 msgid "Show search bar (Ctrl+F)"
 msgstr "显示搜索栏 (Ctrl+F)"
 
-#: src/terminal/terminal_tab.c:535
+#: src/terminal/terminal_tab.c:580
 msgid "HEX display mode"
 msgstr "HEX显示模式"
 
-#: src/terminal/terminal_tab.c:539
+#: src/terminal/terminal_tab.c:584
 msgid "📈 Plot"
 msgstr "📈 绘图"
 
-#: src/terminal/terminal_tab.c:540
+#: src/terminal/terminal_tab.c:585
 msgid "Plot live data (CSV format)"
 msgstr "实时数据绘图 (CSV格式)"
 
-#: src/terminal/terminal_tab.c:544
+#: src/terminal/terminal_tab.c:589
 msgid "Clear"
 msgstr "清屏"
 
-#: src/terminal/terminal_tab.c:548
+#: src/terminal/terminal_tab.c:593
 msgid "Log"
 msgstr "日志"
 
-#: src/terminal/terminal_tab.c:549
+#: src/terminal/terminal_tab.c:594
 msgid "Enable or disable logging"
 msgstr "开启/关闭日志记录"
 
-#: src/terminal/terminal_tab.c:556
+#: src/terminal/terminal_tab.c:601
 msgid "Incoming data encoding"
 msgstr "接收数据编码"
 
-#: src/terminal/terminal_tab.c:664
+#: src/terminal/terminal_tab.c:709
 msgid "Previous"
 msgstr "上一个"
 
-#: src/terminal/terminal_tab.c:669
+#: src/terminal/terminal_tab.c:714
 msgid "Next"
 msgstr "下一个"
 
-#: src/terminal/terminal_tab.c:689
+#: src/terminal/terminal_tab.c:745
+msgid "Close terminal"
+msgstr "关闭终端"
+
+#: src/terminal/terminal_tab.c:761
 msgid "Enter data to send... (use Up/Down for history)"
 msgstr "输入发送内容... (↑↓翻历史)"
 
-#: src/terminal/terminal_tab.c:701
+#: src/terminal/terminal_tab.c:773
 msgid "Send as HEX"
 msgstr "以HEX格式发送"
 
-#: src/terminal/terminal_tab.c:704 src/ui/multi_exec_bar.c:108
+#: src/terminal/terminal_tab.c:776 src/ui/multi_exec_bar.c:108
 #: src/ui/multi_exec_bar.c:246
 msgid "Send"
 msgstr "发送"
 
-#: src/terminal/terminal_tab.c:711
+#: src/terminal/terminal_tab.c:783
 msgid "Timer interval (ms)"
 msgstr "定时间隔 (ms)"
 
-#: src/terminal/terminal_tab.c:716
+#: src/terminal/terminal_tab.c:788
 msgid "Enable or disable timed sending"
 msgstr "开启/关闭定时发送"
 
-#: src/terminal/terminal_tab.c:961
+#: src/terminal/terminal_tab.c:1049
 #, c-format
 msgid "Keyword alert: detected '%s' in [%s]"
 msgstr "关键词告警: 在 [%2$s] 中检测到 '%1$s'"
 
-#: src/terminal/terminal_tab.c:970
+#: src/terminal/terminal_tab.c:1058
 #, c-format
 msgid "Keyword alert: %s"
 msgstr "关键词告警: %s"
 
-#: src/terminal/terminal_tab.c:971
+#: src/terminal/terminal_tab.c:1059
 #, c-format
 msgid "Detected in %s"
 msgstr "在 %s 中检测到关键词"
+
+#: src/terminal/terminal_tab.c:1567
+msgid "● Connected"
+msgstr "● 已连接"
+
+#: src/terminal/terminal_tab.c:1567
+msgid "○ Disconnected"
+msgstr "○ 未连接"
 
 #: src/ui/dialogs/alert_log_dialog.c:97
 msgid "No alert history yet"

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: myterminal\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-02 19:31+0800\n"
+"POT-Creation-Date: 2026-08-02 21:21+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,8 +19,8 @@ msgstr ""
 
 #. 设置窗口属性
 #. 标题
-#: src/app/application.c:126 src/app/window.c:316 src/app/window.c:806
-#: src/app/window.c:885
+#: src/app/application.c:126 src/app/window.c:324 src/app/window.c:814
+#: src/app/window.c:903
 msgid "MyTerminal"
 msgstr ""
 
@@ -35,110 +35,110 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: src/app/window.c:235
+#: src/app/window.c:243
 #, c-format
 msgid ""
 "Detected serial port %s, but the current user does not have read/write "
 "permission"
 msgstr ""
 
-#: src/app/window.c:262
+#: src/app/window.c:270
 #, c-format
 msgid "Detected new serial port %s and opened it using saved parameters"
 msgstr ""
 
-#: src/app/window.c:350 src/app/window.c:893
+#: src/app/window.c:358 src/app/window.c:911
 msgid "Sessions"
 msgstr ""
 
-#: src/app/window.c:380 src/app/window.c:978 src/app/window.c:1387
+#: src/app/window.c:388 src/app/window.c:1008 src/app/window.c:1691
 msgid "Welcome"
 msgstr ""
 
-#: src/app/window.c:549
+#: src/app/window.c:557
 #, c-format
 msgid "Send failed: %s"
 msgstr ""
 
-#: src/app/window.c:549 src/app/window.c:714 src/terminal/net_terminal.c:111
+#: src/app/window.c:557 src/app/window.c:722 src/terminal/net_terminal.c:111
 #: src/terminal/server_terminal.c:206 src/terminal/ssh_terminal.c:357
 #: src/ui/sftp_panel.c:605
 msgid "Unknown error"
 msgstr ""
 
-#: src/app/window.c:550 src/app/window.c:715
+#: src/app/window.c:558 src/app/window.c:723
 msgid "Error"
 msgstr ""
 
-#: src/app/window.c:555 src/app/window.c:572 src/app/window.c:679
-#: src/app/window.c:736 src/ui/dialogs/forward_dialog.c:214
+#: src/app/window.c:563 src/app/window.c:580 src/app/window.c:687
+#: src/app/window.c:744 src/ui/dialogs/forward_dialog.c:214
 msgid "Notice"
 msgstr ""
 
-#: src/app/window.c:555
+#: src/app/window.c:563
 msgid "ZMODEM transfer started. Please wait for it to finish."
 msgstr ""
 
-#: src/app/window.c:572
+#: src/app/window.c:580
 msgid "Please select a terminal tab first."
 msgstr ""
 
-#: src/app/window.c:578
+#: src/app/window.c:586
 msgid "Select a File to Send"
 msgstr ""
 
-#: src/app/window.c:679
+#: src/app/window.c:687
 msgid "Connect to an SSH server before using SFTP."
 msgstr ""
 
 #. 显示错误对话框
-#: src/app/window.c:714
+#: src/app/window.c:722
 #, c-format
 msgid "SFTP connection failed: %s"
 msgstr ""
 
-#: src/app/window.c:736
+#: src/app/window.c:744
 msgid "Connect to an SSH server before using port forwarding."
 msgstr ""
 
-#: src/app/window.c:766
+#: src/app/window.c:774
 msgid "Log save path updated"
 msgstr ""
 
-#: src/app/window.c:789
+#: src/app/window.c:797
 msgid "Select Log Directory"
 msgstr ""
 
-#: src/app/window.c:896
+#: src/app/window.c:914
 msgid "Show or hide the session sidebar"
 msgstr ""
 
-#: src/app/window.c:903 src/ui/menubar.c:88
+#: src/app/window.c:921 src/ui/menubar.c:88
 msgid "2×2 Grid"
 msgstr ""
 
-#: src/app/window.c:904 src/ui/menubar.c:89
+#: src/app/window.c:922 src/ui/menubar.c:89
 msgid "2×3 Grid"
 msgstr ""
 
-#: src/app/window.c:905 src/ui/menubar.c:90
+#: src/app/window.c:923 src/ui/menubar.c:90
 msgid "3×2 Grid"
 msgstr ""
 
-#: src/app/window.c:906 src/ui/menubar.c:91
+#: src/app/window.c:924 src/ui/menubar.c:91
 msgid "3×3 Grid"
 msgstr ""
 
-#: src/app/window.c:909
+#: src/app/window.c:927
 msgid "Tile terminals in a grid"
 msgstr ""
 
-#: src/app/window.c:1143 src/terminal/terminal_tab.c:962
-#: src/terminal/terminal_tab.c:972
+#: src/app/window.c:1414 src/terminal/terminal_tab.c:1050
+#: src/terminal/terminal_tab.c:1060 src/terminal/terminal_tab.c:1563
 msgid "Terminal"
 msgstr ""
 
-#: src/app/window.c:1227 src/ui/welcome_page.c:120 src/ui/welcome_page.c:191
+#: src/app/window.c:1519 src/ui/welcome_page.c:120 src/ui/welcome_page.c:191
 msgid "Serial"
 msgstr ""
 
@@ -357,93 +357,105 @@ msgstr ""
 msgid "Connected to %s:%d\n"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:317
+#: src/terminal/terminal_tab.c:340
 msgid "Stop"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:325 src/terminal/terminal_tab.c:715
+#: src/terminal/terminal_tab.c:348 src/terminal/terminal_tab.c:787
 msgid "Timer"
 msgstr ""
 
 #. 搜索按钮 - 新增
-#: src/terminal/terminal_tab.c:529
+#: src/terminal/terminal_tab.c:574
 msgid "Search"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:530
+#: src/terminal/terminal_tab.c:575
 msgid "Show search bar (Ctrl+F)"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:535
+#: src/terminal/terminal_tab.c:580
 msgid "HEX display mode"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:539
+#: src/terminal/terminal_tab.c:584
 msgid "📈 Plot"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:540
+#: src/terminal/terminal_tab.c:585
 msgid "Plot live data (CSV format)"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:544
+#: src/terminal/terminal_tab.c:589
 msgid "Clear"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:548
+#: src/terminal/terminal_tab.c:593
 msgid "Log"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:549
+#: src/terminal/terminal_tab.c:594
 msgid "Enable or disable logging"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:556
+#: src/terminal/terminal_tab.c:601
 msgid "Incoming data encoding"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:664
+#: src/terminal/terminal_tab.c:709
 msgid "Previous"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:669
+#: src/terminal/terminal_tab.c:714
 msgid "Next"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:689
+#: src/terminal/terminal_tab.c:745
+msgid "Close terminal"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:761
 msgid "Enter data to send... (use Up/Down for history)"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:701
+#: src/terminal/terminal_tab.c:773
 msgid "Send as HEX"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:704 src/ui/multi_exec_bar.c:108
+#: src/terminal/terminal_tab.c:776 src/ui/multi_exec_bar.c:108
 #: src/ui/multi_exec_bar.c:246
 msgid "Send"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:711
+#: src/terminal/terminal_tab.c:783
 msgid "Timer interval (ms)"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:716
+#: src/terminal/terminal_tab.c:788
 msgid "Enable or disable timed sending"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:961
+#: src/terminal/terminal_tab.c:1049
 #, c-format
 msgid "Keyword alert: detected '%s' in [%s]"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:970
+#: src/terminal/terminal_tab.c:1058
 #, c-format
 msgid "Keyword alert: %s"
 msgstr ""
 
-#: src/terminal/terminal_tab.c:971
+#: src/terminal/terminal_tab.c:1059
 #, c-format
 msgid "Detected in %s"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:1567
+msgid "● Connected"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:1567
+msgid "○ Disconnected"
 msgstr ""
 
 #: src/ui/dialogs/alert_log_dialog.c:97

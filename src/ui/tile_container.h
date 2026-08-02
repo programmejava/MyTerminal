@@ -38,6 +38,10 @@ gboolean tile_container_add_terminal(TileContainer *self, GtkWidget *terminal);
 /* 移除指定终端（取消平铺某格），返回是否成功。 */
 gboolean tile_container_remove_terminal(TileContainer *self, GtkWidget *terminal);
 
+/* 移除所有终端并清空数组。不释放终端引用（所有权转移给调用方）。
+ * 调用方负责重新挂载或释放。 */
+void tile_container_clear(TileContainer *self);
+
 /* 获取当前终端数量 */
 int tile_container_get_terminal_count(TileContainer *self);
 
@@ -58,6 +62,9 @@ gboolean tile_container_is_full(TileContainer *self);
 
 /* 是否处于平铺模式 */
 gboolean tile_container_is_tiled(TileContainer *self);
+
+/* 聚焦终端变化信号（参数为新聚焦的终端 widget 或 NULL） */
+#define TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED "focused-changed"
 
 G_END_DECLS
 
