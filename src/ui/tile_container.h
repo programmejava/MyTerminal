@@ -14,7 +14,7 @@
 G_BEGIN_DECLS
 
 #define TILE_CONTAINER_TYPE (tile_container_get_type())
-G_DECLARE_FINAL_TYPE(TileContainer, tile_container, MY, TILE_CONTAINER, GtkWidget)
+G_DECLARE_FINAL_TYPE(TileContainer, tile_container, MY, TILE_CONTAINER, GtkBox)
 
 /* 网格预设 */
 typedef enum {

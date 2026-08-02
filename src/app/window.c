@@ -1071,6 +1071,9 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
             return;
         }
 
+        /* 非终端内容（如欢迎页）不参与平铺 */
+        if (!TERMINAL_IS_TAB(cur)) return;
+
         GtkWidget *tile = tile_container_new();
         tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
         /* 搬运当前内容到网格 */
@@ -1093,12 +1096,15 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
     GtkWidget *tile = tile_container_new();
     tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
 
-    /* 把所有 tab 内容 unparent 并加入网格 */
+    /* 把所有 tab 的终端内容 unparent 并加入网格（跳过欢迎页等非终端内容） */
     for (guint i = 0; i < contents->len; i++) {
         GtkWidget *term = g_ptr_array_index(contents, i);
-        if (!term) continue;
+        if (!term || !TERMINAL_IS_TAB(term)) continue;
+        /* 临时持有引用，防止 unparent 离开页后终端被销毁 */
+        g_object_ref(term);
         gtk_widget_unparent(term);
         tile_container_add_terminal(MY_TILE_CONTAINER(tile), term);
+        g_object_unref(term);
     }
 
     /* 清空所有页并重建为单个平铺 tab */
@@ -1127,13 +1133,16 @@ do_untile(MyTerminalWindow *self)
 
     /* 第一个终端保留在当前 tab */
     GtkWidget *first = g_ptr_array_index(terms, 0);
+    g_object_ref(first);
     gtk_widget_unparent(first);
     tab_manager_replace_current_content(tm, first);
+    g_object_unref(first);
 
     /* 其余终端各开一个新 tab */
     for (guint i = 1; i < terms->len; i++) {
         GtkWidget *term = g_ptr_array_index(terms, i);
         if (!term) continue;
+        g_object_ref(term);
         gtk_widget_unparent(term);
 
         const char *conn_id = NULL;
@@ -1142,6 +1151,7 @@ do_untile(MyTerminalWindow *self)
         }
         char *title = conn_id && *conn_id ? g_strdup(conn_id) : g_strdup(_("Terminal"));
         tab_manager_add_tab(tm, term, title, TRUE);
+        g_object_unref(term);
         g_free(title);
     }
 

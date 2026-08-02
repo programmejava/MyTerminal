@@ -6,7 +6,7 @@
 #include "tile_container.h"
 
 struct _TileContainer {
-    GtkWidget parent_instance;
+    GtkBox parent_instance;
 
     GtkWidget *grid;        /* GtkGrid 布局 */
     GPtrArray *terminals;   /* 终端列表 (GtkWidget*) */
@@ -15,7 +15,7 @@ struct _TileContainer {
     int cols;               /* 当前列数 */
 };
 
-G_DEFINE_TYPE(TileContainer, tile_container, GTK_TYPE_WIDGET)
+G_DEFINE_TYPE(TileContainer, tile_container, GTK_TYPE_BOX)
 
 /* 默认行数列数 */
 #define DEFAULT_ROWS 2
@@ -54,7 +54,11 @@ tile_container_dispose(GObject *object)
     TileContainer *self = MY_TILE_CONTAINER(object);
 
     if (self->terminals) {
-        /* 网格中的子 widget 在 dispose 时由父级统一处理 */
+        /* 释放数组持有的每个终端的引用 */
+        for (guint i = 0; i < self->terminals->len; i++) {
+            GtkWidget *term = g_ptr_array_index(self->terminals, i);
+            if (term) g_object_unref(term);
+        }
         g_ptr_array_free(self->terminals, TRUE);
         self->terminals = NULL;
     }
@@ -80,7 +84,7 @@ tile_container_init(TileContainer *self)
     self->grid = gtk_grid_new();
     gtk_widget_set_hexpand(self->grid, TRUE);
     gtk_widget_set_vexpand(self->grid, TRUE);
-    gtk_widget_set_parent(self->grid, GTK_WIDGET(self));
+    gtk_box_append(GTK_BOX(self), self->grid);
 }
 
 GtkWidget *
@@ -171,7 +175,7 @@ tile_container_add_terminal(TileContainer *self, GtkWidget *terminal)
         }
     }
 
-    g_ptr_array_add(self->terminals, terminal);
+    g_ptr_array_add(self->terminals, g_object_ref(terminal));
     attach_focus_controller(self, terminal);
 
     tile_container_relayout(self);
@@ -198,8 +202,10 @@ tile_container_remove_terminal(TileContainer *self, GtkWidget *terminal)
     }
     if (idx < 0) return FALSE;
 
-    g_ptr_array_remove_index(self->terminals, idx);
     gtk_grid_remove(GTK_GRID(self->grid), terminal);
+    /* 数组持有引用，移除时释放 */
+    g_object_unref(terminal);
+    g_ptr_array_remove_index(self->terminals, idx);
 
     if (self->focused == terminal) {
         self->focused = self->terminals->len > 0 ?
