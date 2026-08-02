@@ -33,6 +33,7 @@ myterminal_sources = files(
   'utils/secret_utils.c',
   'ui/quick_command_bar.c',
   'ui/session_sidebar.c',
+  'ui/tile_container.c',
   'ui/dialogs/keyword_dialog.c',
   'ui/dialogs/alert_log_dialog.c',
   'ui/dialogs/tunnel_dialog.c',

@@ -176,9 +176,67 @@ tab_manager_prev_tab(TabManager *self)
     }
 }
 
+/* 获取所有 tab 页的内容 widget (GPtrArray of GtkWidget*) */
+GPtrArray *
+tab_manager_get_all_contents(TabManager *self)
+{
+    GPtrArray *arr = NULL;
+    g_return_val_if_fail(self && self->tab_view, NULL);
+
+    int n = adw_tab_view_get_n_pages(self->tab_view);
+    arr = g_ptr_array_new();
+    for (int i = 0; i < n; i++) {
+        AdwTabPage *page = adw_tab_view_get_nth_page(self->tab_view, i);
+        if (page) {
+            g_ptr_array_add(arr, adw_tab_page_get_child(page));
+        }
+    }
+    return arr;
+}
+
+/* 将当前 tab 的内容替换为指定 widget。
+ * AdwTabView 不支持直接替换 page child，因此清空所有页并重建一个新 tab。 */
+void
+tab_manager_replace_current_content(TabManager *self, GtkWidget *content)
+{
+    g_return_if_fail(self && self->tab_view && GTK_IS_WIDGET(content));
+
+    /* 关闭所有现有页 */
+    while (adw_tab_view_get_n_pages(self->tab_view) > 0) {
+        AdwTabPage *page = adw_tab_view_get_nth_page(self->tab_view, 0);
+        if (page) adw_tab_view_close_page(self->tab_view, page);
+    }
+
+    AdwTabPage *page = adw_tab_view_append(self->tab_view, content);
+    if (page) {
+        adw_tab_page_set_title(page, _("Tiled"));
+        adw_tab_view_set_selected_page(self->tab_view, page);
+    }
+}
+
+/* 关闭包含指定 child 的 tab，成功返回 TRUE */
+gboolean
+tab_manager_close_tab_with_child(TabManager *self, GtkWidget *child)
+{
+    g_return_val_if_fail(self && self->tab_view, FALSE);
+    if (!child) return FALSE;
+
+    int n = adw_tab_view_get_n_pages(self->tab_view);
+    for (int i = 0; i < n; i++) {
+        AdwTabPage *page = adw_tab_view_get_nth_page(self->tab_view, i);
+        if (page && adw_tab_page_get_child(page) == child) {
+            adw_tab_view_close_page(self->tab_view, page);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+/* 获取 tab 数量 */
 int
 tab_manager_get_tab_count(TabManager *self)
 {
+    g_return_val_if_fail(self && self->tab_view, 0);
     return adw_tab_view_get_n_pages(self->tab_view);
 }
 

@@ -21,10 +21,14 @@ void tab_manager_close_current(TabManager *self);
 void tab_manager_close_tab(TabManager *self, int index);
 void tab_manager_next_tab(TabManager *self);
 void tab_manager_prev_tab(TabManager *self);
-void tab_manager_prev_tab(TabManager *self);
 int tab_manager_get_tab_count(TabManager *self);
 AdwTabView *tab_manager_get_view(TabManager *self);
 GtkWidget *tab_manager_get_current_page(TabManager *self);
+
+/* 网格平铺支持 */
+GPtrArray *tab_manager_get_all_contents(TabManager *self);
+void tab_manager_replace_current_content(TabManager *self, GtkWidget *content);
+gboolean tab_manager_close_tab_with_child(TabManager *self, GtkWidget *child);
 
 /* 查找并切换到已存在的连接 */
 GtkWidget *tab_manager_find_tab_by_connection_id(TabManager *self, const char *conn_id);

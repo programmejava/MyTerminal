@@ -83,6 +83,15 @@ menubar_create_model(void)
     g_menu_append(view_menu, _("Vertical Split"), "win.split-vertical");
     g_menu_append(view_menu, _("Remove Split"), "win.unsplit");
     
+    /* 网格平铺 */
+    GMenu *tile_submenu = g_menu_new();
+    g_menu_append(tile_submenu, _("2×2 Grid"), "win.tile-2x2");
+    g_menu_append(tile_submenu, _("2×3 Grid"), "win.tile-2x3");
+    g_menu_append(tile_submenu, _("3×2 Grid"), "win.tile-3x2");
+    g_menu_append(tile_submenu, _("3×3 Grid"), "win.tile-3x3");
+    g_menu_append_submenu(view_menu, _("Tile Grid"), G_MENU_MODEL(tile_submenu));
+    g_object_unref(tile_submenu);
+    
     g_menu_append_submenu(menubar, _("View"), G_MENU_MODEL(view_menu));
     g_object_unref(view_menu);
     

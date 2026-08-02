@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: myterminal 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-07-28 00:00+0000\n"
+"POT-Creation-Date: 2026-08-02 19:31+0800\n"
 "PO-Revision-Date: 2026-08-01 00:00+0000\n"
 "Last-Translator: GitHub Copilot\n"
 "Language-Team: Chinese (Traditional)\n"
@@ -12,221 +12,1276 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "OK"
-msgstr "確定"
-
-msgid "Language Updated"
-msgstr "語言已更新"
-
-msgid "The language preference has been saved. Restart the application to apply all interface text."
-msgstr "語言偏好已儲存。請重新啟動應用程式以套用所有介面文字。"
-
+#. 设置窗口属性
+#. 标题
+#: src/app/application.c:126 src/app/window.c:316 src/app/window.c:806
+#: src/app/window.c:885
 msgid "MyTerminal"
 msgstr "串口終端主程式"
 
-msgid "Multi-protocol terminal application with support for serial, SSH, and network serial connections."
+#: src/app/application.c:132
+msgid ""
+"Multi-protocol terminal application with support for serial, SSH, and "
+"network serial connections."
 msgstr "多功能終端程式，支援串列埠、SSH 與網路串列埠連線。"
 
-msgid "New Serial Connection"
-msgstr "新增串列埠連線"
+#: src/app/window.c:39 src/app/window.c:47 src/terminal/ssh_terminal.c:333
+#: src/ui/dialogs/forward_dialog.c:215 src/ui/dialogs/settings_dialog.c:536
+msgid "OK"
+msgstr "確定"
 
-msgid "Connect to SSH Server"
-msgstr "連線 SSH 伺服器"
-
-msgid "Connect Network Serial Forwarder"
-msgstr "連線網路串列埠轉發"
-
-msgid "Start Serial Network Forwarding"
-msgstr "啟動串列埠網路轉發"
-
-msgid "Send File"
-msgstr "傳送檔案"
-
-msgid "Quit"
-msgstr "退出"
-
-msgid "File"
-msgstr "檔案"
-
-msgid "Serial Parameter Template"
-msgstr "串列埠參數範本"
-
-msgid "Keyword Alerts..."
-msgstr "關鍵字警報..."
-
-msgid "Alert Log..."
-msgstr "警報記錄..."
-
-msgid "Enable Automatic Logging"
-msgstr "啟用自動記錄"
-
-msgid "Set Log Path..."
-msgstr "設定記錄路徑..."
-
-msgid "Follow System"
-msgstr "跟隨系統"
-
-msgid "English"
-msgstr "English"
-
-msgid "Simplified Chinese"
-msgstr "简体中文"
-
-msgid "Traditional Chinese"
-msgstr "繁體中文"
-
-msgid "Japanese"
-msgstr "日本語"
-
-msgid "Language"
-msgstr "語言"
-
-msgid "Appearance"
-msgstr "外觀"
-
-msgid "Settings"
-msgstr "設定"
-
-msgid "Horizontal Split"
-msgstr "水平分割"
-
-msgid "Vertical Split"
-msgstr "垂直分割"
-
-msgid "Remove Split"
-msgstr "取消分割"
-
-msgid "View"
-msgstr "檢視"
-
-msgid "Multi-Terminal Execution"
-msgstr "多終端執行"
-
-msgid "SFTP File Browser"
-msgstr "SFTP 檔案瀏覽器"
-
-msgid "SSH Port Forwarding..."
-msgstr "SSH 埠轉發..."
-
-msgid "Tools"
-msgstr "工具"
-
-msgid "Close Current Tab"
-msgstr "關閉目前分頁"
-
-msgid "Next Tab"
-msgstr "下一個分頁"
-
-msgid "Previous Tab"
-msgstr "上一個分頁"
-
-msgid "Window"
-msgstr "視窗"
-
-msgid "About"
-msgstr "關於"
-
-msgid "Help"
-msgstr "說明"
-
-msgid "Welcome to MyTerminal"
-msgstr "歡迎使用 MyTerminal"
-
-msgid "Open the File menu and create a new connection to start a terminal session."
-msgstr "請從「檔案」選單建立新連線，開始終端工作階段。"
-
-msgid "Serial"
-msgstr "串列埠"
-
-msgid "SSH"
-msgstr "SSH"
-
-msgid "Network Serial"
-msgstr "網路串列埠"
-
-msgid "Shortcuts: Ctrl+N for serial, Ctrl+Shift+S for SSH, Ctrl+W to close the current tab"
-msgstr "快捷鍵：Ctrl+N 建立串列埠，Ctrl+Shift+S 建立 SSH，Ctrl+W 關閉目前分頁"
-
-msgid "Disconnected"
-msgstr "未連線"
-
-msgid "Log: OFF"
-msgstr "記錄: OFF"
-
-msgid "Connected"
-msgstr "已連線"
-
-msgid "Connecting..."
-msgstr "連線中..."
-
-msgid "Log: ON"
-msgstr "記錄: ON"
-
-msgid "Detected serial port %s, but the current user does not have read/write permission"
+#: src/app/window.c:235
+#, c-format
+msgid ""
+"Detected serial port %s, but the current user does not have read/write "
+"permission"
 msgstr "偵測到串列埠 %s，但目前使用者沒有讀寫權限"
 
+#: src/app/window.c:262
+#, c-format
 msgid "Detected new serial port %s and opened it using saved parameters"
 msgstr "偵測到新串列埠 %s，已依據儲存參數自動開啟"
 
-msgid "Local echo ON: input is shown locally (for devices without echo)"
-msgstr "本機回顯開: 輸入在本機顯示 (適用於無回顯的設備)"
-
-msgid "Local echo OFF: rely on remote echo (for Linux login etc.)"
-msgstr "本機回顯關: 依賴遠端回顯 (適用於登入Linux等場景)"
-
-msgid "Send failed: %s"
-msgstr "傳送失敗: %s"
-
-msgid "Unknown error"
-msgstr "未知錯誤"
-
-msgid "Error"
-msgstr "錯誤"
-
-msgid "Notice"
-msgstr "提示"
-
-msgid "ZMODEM transfer started. Please wait for it to finish."
-msgstr "ZMODEM 傳輸已啟動，請稍候完成。"
-
-msgid "Please select a terminal tab first."
-msgstr "請先選擇一個終端分頁。"
-
-msgid "Select a File to Send"
-msgstr "選擇要傳送的檔案"
-
-msgid "Split view does not currently support SSH terminals.\nUse File -> Connect to SSH Server to open a new tab."
-msgstr "分割檢視目前不支援 SSH 終端。\n請使用「檔案 -> 連線 SSH 伺服器」開啟新分頁。"
-
-msgid "Horizontal split is not available for this view.\nTip: drag a tab into a separate window to place terminals side by side."
-msgstr "目前檢視不支援水平分割。\n提示：可將分頁拖到獨立視窗中並排顯示。"
-
-msgid "Vertical split is not available for this view.\nTip: drag a tab into a separate window to stack terminals separately."
-msgstr "目前檢視不支援垂直分割。\n提示：可將分頁拖到獨立視窗中分開上下顯示。"
-
-msgid "Connect to an SSH server before using SFTP."
-msgstr "請先連線 SSH 伺服器後再使用 SFTP。"
-
-msgid "SFTP connection failed: %s"
-msgstr "SFTP 連線失敗: %s"
-
-msgid "Connect to an SSH server before using port forwarding."
-msgstr "請先連線 SSH 伺服器後再使用埠轉發。"
-
-msgid "Log save path updated"
-msgstr "記錄儲存路徑已更新"
-
-msgid "Select Log Directory"
-msgstr "選擇記錄目錄"
-
-msgid "Multi-protocol terminal workspace"
-msgstr "多協定終端工作區"
-
+#: src/app/window.c:350 src/app/window.c:893
 msgid "Sessions"
 msgstr "工作階段"
 
+#: src/app/window.c:380 src/app/window.c:978 src/app/window.c:1387
+msgid "Welcome"
+msgstr "歡迎"
+
+#: src/app/window.c:549
+#, c-format
+msgid "Send failed: %s"
+msgstr "傳送失敗: %s"
+
+#: src/app/window.c:549 src/app/window.c:714 src/terminal/net_terminal.c:111
+#: src/terminal/server_terminal.c:206 src/terminal/ssh_terminal.c:357
+#: src/ui/sftp_panel.c:605
+msgid "Unknown error"
+msgstr "未知錯誤"
+
+#: src/app/window.c:550 src/app/window.c:715
+msgid "Error"
+msgstr "錯誤"
+
+#: src/app/window.c:555 src/app/window.c:572 src/app/window.c:679
+#: src/app/window.c:736 src/ui/dialogs/forward_dialog.c:214
+msgid "Notice"
+msgstr "提示"
+
+#: src/app/window.c:555
+msgid "ZMODEM transfer started. Please wait for it to finish."
+msgstr "ZMODEM 傳輸已啟動，請稍候完成。"
+
+#: src/app/window.c:572
+msgid "Please select a terminal tab first."
+msgstr "請先選擇一個終端分頁。"
+
+#: src/app/window.c:578
+msgid "Select a File to Send"
+msgstr "選擇要傳送的檔案"
+
+#: src/app/window.c:679
+msgid "Connect to an SSH server before using SFTP."
+msgstr "請先連線 SSH 伺服器後再使用 SFTP。"
+
+#. 显示错误对话框
+#: src/app/window.c:714
+#, c-format
+msgid "SFTP connection failed: %s"
+msgstr "SFTP 連線失敗: %s"
+
+#: src/app/window.c:736
+msgid "Connect to an SSH server before using port forwarding."
+msgstr "請先連線 SSH 伺服器後再使用埠轉發。"
+
+#: src/app/window.c:766
+msgid "Log save path updated"
+msgstr "記錄儲存路徑已更新"
+
+#: src/app/window.c:789
+msgid "Select Log Directory"
+msgstr "選擇記錄目錄"
+
+#: src/app/window.c:896
 msgid "Show or hide the session sidebar"
 msgstr "顯示或隱藏工作階段側欄"
 
-msgid "Welcome"
-msgstr "歡迎"
+#: src/app/window.c:903 src/ui/menubar.c:88
+msgid "2×2 Grid"
+msgstr "2×2 網格"
+
+#: src/app/window.c:904 src/ui/menubar.c:89
+msgid "2×3 Grid"
+msgstr "2×3 網格"
+
+#: src/app/window.c:905 src/ui/menubar.c:90
+msgid "3×2 Grid"
+msgstr "3×2 網格"
+
+#: src/app/window.c:906 src/ui/menubar.c:91
+msgid "3×3 Grid"
+msgstr "3×3 網格"
+
+#: src/app/window.c:909
+msgid "Tile terminals in a grid"
+msgstr "將終端以網格平鋪顯示"
+
+#: src/app/window.c:1143 src/terminal/terminal_tab.c:962
+#: src/terminal/terminal_tab.c:972
+msgid "Terminal"
+msgstr ""
+
+#: src/app/window.c:1227 src/ui/welcome_page.c:120 src/ui/welcome_page.c:191
+msgid "Serial"
+msgstr "串列埠"
+
+#: src/connection/ssh_client.c:65
+msgid "Connection failed"
+msgstr ""
+
+#: src/connection/ssh_client.c:95
+msgid "Authentication failed"
+msgstr ""
+
+#: src/connection/ssh_client.c:103
+msgid "Unable to create channel"
+msgstr ""
+
+#: src/connection/ssh_client.c:110
+msgid "Unable to open session channel"
+msgstr ""
+
+#: src/connection/ssh_client.c:127
+msgid "Unable to request shell"
+msgstr ""
+
+#: src/terminal/net_terminal.c:77 src/terminal/ssh_terminal.c:140
+msgid ""
+"\n"
+"Connection closed (EOF)\n"
+msgstr ""
+
+#: src/terminal/net_terminal.c:102
+msgid "Connecting to network server...\n"
+msgstr ""
+
+#: src/terminal/net_terminal.c:111
+#, c-format
+msgid "Connection failed: %s\n"
+msgstr ""
+
+#: src/terminal/net_terminal.c:118
+#, c-format
+msgid "Connected to %s:%d (%s)\n"
+msgstr ""
+
+#: src/terminal/net_terminal.c:143 src/terminal/serial_terminal.c:320
+#: src/terminal/ssh_terminal.c:408
+msgid ""
+"\n"
+"Disconnected\n"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:98
+msgid "DTR: high level (click to drive low)"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:98 src/terminal/serial_terminal.c:357
+msgid "DTR: low level (click to drive high)"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:108 src/terminal/serial_terminal.c:371
+msgid "Local echo ON: input is shown locally (for devices without echo)"
+msgstr "本機回顯開: 輸入在本機顯示 (適用於無回顯的設備)"
+
+#: src/terminal/serial_terminal.c:109
+msgid "Local echo OFF: rely on remote echo (for Linux login etc.)"
+msgstr "本機回顯關: 依賴遠端回顯 (適用於登入Linux等場景)"
+
+#: src/terminal/serial_terminal.c:121
+msgid "RTS: high level (click to drive low)"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:121 src/terminal/serial_terminal.c:362
+msgid "RTS: low level (click to drive high)"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:157
+msgid "Error: unable to open serial port\n"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:162
+#, c-format
+msgid "Error: serial device does not exist: %s\n"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:172
+#, c-format
+msgid ""
+"Error: unable to open serial port %s\n"
+"Reason: the current user does not have read/write permission for this "
+"device\n"
+"Action: add the user to the dialout group, or configure a udev rule for this "
+"device and log in again\n"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:183
+#, c-format
+msgid ""
+"Error: unable to open serial port %s\n"
+"Possible reasons: the device is busy, the parameters are unsupported, or the "
+"device was just disconnected\n"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:196
+#, c-format
+msgid ""
+"\n"
+"[Auto reconnect] Retrying in %d seconds...\n"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:228
+msgid ""
+"\n"
+"[Serial disconnected]\n"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:245 src/terminal/ssh_terminal.c:116
+msgid "[Auto reconnect] Attempting to reconnect...\n"
+msgstr ""
+
+#: src/terminal/serial_terminal.c:283
+#, c-format
+msgid "Connected: %s @ %d %d%c%d\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:103
+#, c-format
+msgid "[Net -> Serial %ld bytes]\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:122
+#, c-format
+msgid "[Serial -> Net %ld bytes]\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:155
+#, c-format
+msgid "[Serial Input -> Net %ld bytes]\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:169
+msgid "Error: source serial port is not configured\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:175
+msgid "Error: source serial port is disconnected\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:183
+#, c-format
+msgid "Starting %s forwarding service...\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:205
+#, c-format
+msgid "Unable to start server (port %d): %s\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:214
+#, c-format
+msgid ""
+"Service started!\n"
+"Source serial: %s\n"
+"Protocol: %s\n"
+"Listening on: %s:%d\n"
+"Waiting for connections...\n"
+msgstr ""
+
+#: src/terminal/server_terminal.c:219 src/ui/dialogs/alert_log_dialog.c:63
+msgid "Unknown"
+msgstr ""
+
+#: src/terminal/server_terminal.c:255
+msgid ""
+"\n"
+"Service stopped\n"
+msgstr ""
+
+#: src/terminal/ssh_terminal.c:121
+#, c-format
+msgid "[Auto reconnect] Connection failed, retrying in %d seconds...\n"
+msgstr ""
+
+#: src/terminal/ssh_terminal.c:142
+#, c-format
+msgid "[Auto reconnect] Retrying in %d seconds...\n"
+msgstr "[自動重連] %d 秒後重試...\n"
+
+#: src/terminal/ssh_terminal.c:299
+msgid "Authentication Failed"
+msgstr "驗證失敗"
+
+#: src/terminal/ssh_terminal.c:310
+#, c-format
+msgid ""
+"SSH login failed: %s@%s\n"
+"Enter a new password:"
+msgstr ""
+
+#: src/terminal/ssh_terminal.c:329 src/ui/dialogs/forward_dialog.c:319
+#: src/ui/dialogs/netserial_dialog.c:188 src/ui/dialogs/serial_dialog.c:535
+#: src/ui/dialogs/settings_dialog.c:550 src/ui/dialogs/ssh_dialog.c:430
+#: src/ui/dialogs/tunnel_dialog.c:184 src/ui/quick_command_bar.c:288
+msgid "Cancel"
+msgstr ""
+
+#: src/terminal/ssh_terminal.c:354
+msgid "Connecting to SSH server...\n"
+msgstr ""
+
+#: src/terminal/ssh_terminal.c:357
+#, c-format
+msgid "SSH connection failed: %s\n"
+msgstr ""
+
+#: src/terminal/ssh_terminal.c:375
+#, c-format
+msgid "Connected to %s:%d\n"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:317
+msgid "Stop"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:325 src/terminal/terminal_tab.c:715
+msgid "Timer"
+msgstr ""
+
+#. 搜索按钮 - 新增
+#: src/terminal/terminal_tab.c:529
+msgid "Search"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:530
+msgid "Show search bar (Ctrl+F)"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:535
+msgid "HEX display mode"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:539
+msgid "📈 Plot"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:540
+msgid "Plot live data (CSV format)"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:544
+msgid "Clear"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:548
+msgid "Log"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:549
+msgid "Enable or disable logging"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:556
+msgid "Incoming data encoding"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:664
+msgid "Previous"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:669
+msgid "Next"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:689
+msgid "Enter data to send... (use Up/Down for history)"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:701
+msgid "Send as HEX"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:704 src/ui/multi_exec_bar.c:108
+#: src/ui/multi_exec_bar.c:246
+msgid "Send"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:711
+msgid "Timer interval (ms)"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:716
+msgid "Enable or disable timed sending"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:961
+#, c-format
+msgid "Keyword alert: detected '%s' in [%s]"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:970
+#, c-format
+msgid "Keyword alert: %s"
+msgstr ""
+
+#: src/terminal/terminal_tab.c:971
+#, c-format
+msgid "Detected in %s"
+msgstr ""
+
+#: src/ui/dialogs/alert_log_dialog.c:97
+msgid "No alert history yet"
+msgstr ""
+
+#. 非模态
+#: src/ui/dialogs/alert_log_dialog.c:163
+msgid "Keyword Alert History"
+msgstr ""
+
+#: src/ui/dialogs/alert_log_dialog.c:176
+#, c-format
+msgid "%d entries"
+msgstr ""
+
+#: src/ui/dialogs/alert_log_dialog.c:204
+msgid "Clear History"
+msgstr ""
+
+#: src/ui/dialogs/alert_log_dialog.c:209 src/ui/dialogs/tunnel_dialog.c:356
+msgid "Close"
+msgstr ""
+
+#: src/ui/dialogs/forward_dialog.c:214
+msgid ""
+"No connected serial terminal is available.\n"
+"Open a serial connection first."
+msgstr ""
+
+#: src/ui/dialogs/forward_dialog.c:225
+msgid "Start Serial Forwarding"
+msgstr ""
+
+#. 串口选择
+#: src/ui/dialogs/forward_dialog.c:254
+msgid "Serial Port:"
+msgstr ""
+
+#. 协议选择
+#. 协议
+#: src/ui/dialogs/forward_dialog.c:260 src/ui/dialogs/netserial_dialog.c:165
+msgid "Protocol:"
+msgstr ""
+
+#. 本地IP
+#: src/ui/dialogs/forward_dialog.c:267
+msgid "Local IP:"
+msgstr ""
+
+#. 本地端口
+#: src/ui/dialogs/forward_dialog.c:278 src/ui/dialogs/tunnel_dialog.c:139
+msgid "Local Port:"
+msgstr ""
+
+#: src/ui/dialogs/forward_dialog.c:291
+msgid "Allow network data to write back to the serial port"
+msgstr ""
+
+#: src/ui/dialogs/forward_dialog.c:295
+msgid "UDP: automatically approve peers"
+msgstr ""
+
+#: src/ui/dialogs/forward_dialog.c:300
+msgid "Show log"
+msgstr ""
+
+#: src/ui/dialogs/forward_dialog.c:314
+msgid "Start"
+msgstr ""
+
+#: src/ui/dialogs/keyword_dialog.c:60
+msgid "No keyword alerts yet"
+msgstr ""
+
+#: src/ui/dialogs/keyword_dialog.c:159
+msgid "Keyword Alert Configuration"
+msgstr ""
+
+#: src/ui/dialogs/keyword_dialog.c:192
+msgid "Add a new keyword:"
+msgstr ""
+
+#: src/ui/dialogs/keyword_dialog.c:200
+msgid "Enter a keyword (for example: Error, Fail)..."
+msgstr ""
+
+#: src/ui/dialogs/keyword_dialog.c:217
+msgid "Desktop notification"
+msgstr ""
+
+#: src/ui/dialogs/keyword_dialog.c:220
+msgid "Play sound"
+msgstr ""
+
+#: src/ui/dialogs/keyword_dialog.c:222 src/ui/dialogs/tunnel_dialog.c:188
+#: src/ui/quick_command_bar.c:292
+msgid "Add"
+msgstr ""
+
+#: src/ui/dialogs/netserial_dialog.c:118
+msgid "Network Serial Connection"
+msgstr ""
+
+#. 标题
+#: src/ui/dialogs/netserial_dialog.c:141
+msgid "Network Connection Settings"
+msgstr ""
+
+#. 地址
+#: src/ui/dialogs/netserial_dialog.c:151
+msgid "Server Address:"
+msgstr ""
+
+#. 端口
+#: src/ui/dialogs/netserial_dialog.c:158 src/ui/dialogs/serial_dialog.c:495
+#: src/ui/dialogs/ssh_dialog.c:317
+msgid "Port:"
+msgstr ""
+
+#. 超时
+#: src/ui/dialogs/netserial_dialog.c:173 src/ui/dialogs/ssh_dialog.c:412
+msgid "Timeout (ms):"
+msgstr ""
+
+#: src/ui/dialogs/netserial_dialog.c:192 src/ui/dialogs/serial_dialog.c:539
+#: src/ui/dialogs/ssh_dialog.c:434
+msgid "Connect"
+msgstr ""
+
+#: src/ui/dialogs/serial_dialog.c:97 src/ui/dialogs/ssh_dialog.c:112
+msgid "Hide Advanced Settings"
+msgstr ""
+
+#. 高级设置切换按钮
+#. 高级设置
+#: src/ui/dialogs/serial_dialog.c:97 src/ui/dialogs/serial_dialog.c:513
+#: src/ui/dialogs/ssh_dialog.c:112 src/ui/dialogs/ssh_dialog.c:389
+msgid "Show Advanced Settings"
+msgstr ""
+
+#: src/ui/dialogs/serial_dialog.c:302
+msgid "Basic Settings"
+msgstr ""
+
+#. 波特率
+#: src/ui/dialogs/serial_dialog.c:314
+msgid "Baud Rate:"
+msgstr ""
+
+#. 数据位
+#: src/ui/dialogs/serial_dialog.c:332
+msgid "Data Bits:"
+msgstr ""
+
+#. 校验位
+#: src/ui/dialogs/serial_dialog.c:344
+msgid "Parity:"
+msgstr ""
+
+#. 停止位
+#: src/ui/dialogs/serial_dialog.c:355
+msgid "Stop Bits:"
+msgstr ""
+
+#: src/ui/dialogs/serial_dialog.c:373 src/ui/dialogs/ssh_dialog.c:397
+msgid "Advanced Settings"
+msgstr ""
+
+#. 流控制
+#: src/ui/dialogs/serial_dialog.c:385
+msgid "Flow Control:"
+msgstr ""
+
+#. 编码方式
+#: src/ui/dialogs/serial_dialog.c:396
+msgid "Encoding:"
+msgstr ""
+
+#. DTR/RTS 复选框
+#: src/ui/dialogs/serial_dialog.c:408
+msgid "Enable DTR"
+msgstr ""
+
+#: src/ui/dialogs/serial_dialog.c:411
+msgid "Enable RTS"
+msgstr ""
+
+#. 读缓冲区
+#: src/ui/dialogs/serial_dialog.c:416
+msgid "Read Buffer:"
+msgstr ""
+
+#. 写缓冲区
+#: src/ui/dialogs/serial_dialog.c:426
+msgid "Write Buffer:"
+msgstr ""
+
+#. 读取超时
+#: src/ui/dialogs/serial_dialog.c:437
+msgid "Read Timeout:"
+msgstr ""
+
+#. 写入超时
+#: src/ui/dialogs/serial_dialog.c:447
+msgid "Write Timeout:"
+msgstr ""
+
+#: src/ui/dialogs/serial_dialog.c:469 src/ui/menubar.c:18
+msgid "New Serial Connection"
+msgstr "新增串列埠連線"
+
+#: src/ui/dialogs/serial_dialog.c:502 src/ui/sftp_panel.c:167
+msgid "Refresh"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:347
+msgid "Terminal Appearance"
+msgstr ""
+
+#. 预设颜色方案
+#: src/ui/dialogs/settings_dialog.c:376
+msgid "Preset Color Schemes"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:383
+msgid "Theme:"
+msgstr ""
+
+#. 颜色设置
+#: src/ui/dialogs/settings_dialog.c:398
+msgid "Colors"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:407
+msgid "Background:"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:412
+msgid "Text:"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:417
+msgid "Cursor:"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:422
+msgid "Selection:"
+msgstr ""
+
+#. 字体设置
+#: src/ui/dialogs/settings_dialog.c:431
+msgid "Font"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:440
+msgid "Font:"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:445
+msgid "Size:"
+msgstr ""
+
+#. 光标设置
+#: src/ui/dialogs/settings_dialog.c:461
+msgid "Cursor"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:470
+msgid "Style:"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:476
+msgid "Blink:"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:492 src/ui/dialogs/settings_dialog.c:532
+msgid "Preview"
+msgstr ""
+
+#: src/ui/dialogs/settings_dialog.c:515
+msgid "(VTE disabled)"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:88
+msgid "Select Private Key File"
+msgstr ""
+
+#. 标题
+#: src/ui/dialogs/ssh_dialog.c:273 src/ui/dialogs/ssh_dialog.c:296
+msgid "SSH Connection Settings"
+msgstr ""
+
+#. 连接信息
+#: src/ui/dialogs/ssh_dialog.c:302
+msgid "Connection Information"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:311
+msgid "Host:"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:323
+msgid "Username:"
+msgstr ""
+
+#. 认证方式
+#: src/ui/dialogs/ssh_dialog.c:333
+msgid "Authentication"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:340
+msgid "Password Authentication"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:344
+msgid "Private Key Authentication"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:351
+msgid "Password:"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:364
+msgid "Private Key:"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:368
+msgid "Browse..."
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:374
+msgid "Passphrase:"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:377
+msgid "Optional"
+msgstr ""
+
+#: src/ui/dialogs/ssh_dialog.c:406
+msgid "Terminal Type:"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:87
+msgid "Add Port Forwarding"
+msgstr ""
+
+#. 类型选择
+#: src/ui/dialogs/tunnel_dialog.c:118
+msgid "Forwarding Type:"
+msgstr ""
+
+#. 名称
+#: src/ui/dialogs/tunnel_dialog.c:129
+msgid "Name (optional):"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:134
+msgid "Example: MySQL Tunnel"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:144
+msgid "Example: 8080"
+msgstr ""
+
+#. 远程主机
+#: src/ui/dialogs/tunnel_dialog.c:149
+msgid "Remote Host:"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:154
+msgid "Example: localhost or db.example.com"
+msgstr ""
+
+#. 远程端口
+#: src/ui/dialogs/tunnel_dialog.c:159
+msgid "Remote Port:"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:164
+msgid "Example: 3306"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:171
+msgid ""
+"<small>Local forward: traffic to a local port is forwarded to a remote host "
+"and port\n"
+"Remote forward: traffic to a remote port is forwarded to a local port\n"
+"Dynamic proxy: create a SOCKS5 proxy server</small>"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:231
+msgid "No port forwarding rules yet"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:256
+#, c-format
+msgid "localhost:%d (SOCKS5)"
+msgstr "localhost:%d (SOCKS5)"
+
+#: src/ui/dialogs/tunnel_dialog.c:311
+msgid "SSH Port Forwarding"
+msgstr ""
+
+#: src/ui/dialogs/tunnel_dialog.c:329
+msgid "Add port forwarding rule"
+msgstr ""
+
+#: src/ui/menubar.c:19
+msgid "Connect to SSH Server"
+msgstr "連線 SSH 伺服器"
+
+#: src/ui/menubar.c:20
+msgid "Connect Network Serial Forwarder"
+msgstr "連線網路串列埠轉發"
+
+#: src/ui/menubar.c:21
+msgid "Start Serial Network Forwarding"
+msgstr "啟動串列埠網路轉發"
+
+#: src/ui/menubar.c:22
+msgid "Send File"
+msgstr "傳送檔案"
+
+#: src/ui/menubar.c:27
+msgid "Quit"
+msgstr "退出"
+
+#: src/ui/menubar.c:31
+msgid "File"
+msgstr "檔案"
+
+#: src/ui/menubar.c:36
+msgid "Serial Parameter Template"
+msgstr "串列埠參數範本"
+
+#: src/ui/menubar.c:37
+msgid "Keyword Alerts..."
+msgstr "關鍵字警報..."
+
+#: src/ui/menubar.c:38
+msgid "Alert Log..."
+msgstr "警報記錄..."
+
+#: src/ui/menubar.c:41
+msgid "Enable Automatic Logging"
+msgstr "啟用自動記錄"
+
+#: src/ui/menubar.c:42
+msgid "Set Log Path..."
+msgstr "設定記錄路徑..."
+
+#: src/ui/menubar.c:47
+msgid "Follow System"
+msgstr "跟隨系統"
+
+#: src/ui/menubar.c:52
+msgid "English"
+msgstr "English"
+
+#: src/ui/menubar.c:57
+msgid "Simplified Chinese"
+msgstr "简体中文"
+
+#: src/ui/menubar.c:62
+msgid "Traditional Chinese"
+msgstr "繁體中文"
+
+#: src/ui/menubar.c:67
+msgid "Japanese"
+msgstr "日本語"
+
+#: src/ui/menubar.c:72
+msgid "Language"
+msgstr "語言"
+
+#: src/ui/menubar.c:75
+msgid "Appearance"
+msgstr "外觀"
+
+#: src/ui/menubar.c:77
+msgid "Settings"
+msgstr "設定"
+
+#: src/ui/menubar.c:82
+msgid "Horizontal Split"
+msgstr "水平分割"
+
+#: src/ui/menubar.c:83
+msgid "Vertical Split"
+msgstr "垂直分割"
+
+#: src/ui/menubar.c:84
+msgid "Remove Split"
+msgstr "取消分割"
+
+#: src/ui/menubar.c:92
+msgid "Tile Grid"
+msgstr "網格平鋪"
+
+#: src/ui/menubar.c:95
+msgid "View"
+msgstr "檢視"
+
+#: src/ui/menubar.c:100
+msgid "Multi-Terminal Execution"
+msgstr "多終端執行"
+
+#: src/ui/menubar.c:101
+msgid "SFTP File Browser"
+msgstr "SFTP 檔案瀏覽器"
+
+#: src/ui/menubar.c:102
+msgid "SSH Port Forwarding..."
+msgstr "SSH 埠轉發..."
+
+#: src/ui/menubar.c:104
+msgid "Tools"
+msgstr "工具"
+
+#: src/ui/menubar.c:109
+msgid "Close Current Tab"
+msgstr "關閉目前分頁"
+
+#: src/ui/menubar.c:110
+msgid "Next Tab"
+msgstr "下一個分頁"
+
+#: src/ui/menubar.c:111
+msgid "Previous Tab"
+msgstr "上一個分頁"
+
+#: src/ui/menubar.c:113
+msgid "Window"
+msgstr "視窗"
+
+#: src/ui/menubar.c:118
+msgid "About"
+msgstr "關於"
+
+#: src/ui/menubar.c:120
+msgid "Help"
+msgstr "說明"
+
+#. 启用开关
+#: src/ui/multi_exec_bar.c:75 src/ui/multi_exec_bar.c:234
+msgid "Enable Multi-Terminal Execution"
+msgstr ""
+
+#. 全选按钮
+#: src/ui/multi_exec_bar.c:81 src/ui/multi_exec_bar.c:238
+msgid "Select All"
+msgstr ""
+
+#: src/ui/multi_exec_bar.c:102 src/ui/multi_exec_bar.c:242
+msgid "Enter a command and press Enter to send it to all selected terminals..."
+msgstr ""
+
+#: src/ui/quick_command_bar.c:55
+msgid "Add quick command"
+msgstr ""
+
+#: src/ui/quick_command_bar.c:150
+msgid "Delete"
+msgstr ""
+
+#: src/ui/quick_command_bar.c:246
+msgid "Add Quick Command"
+msgstr ""
+
+#. 名称输入
+#: src/ui/quick_command_bar.c:260
+msgid "Button Name:"
+msgstr ""
+
+#: src/ui/quick_command_bar.c:265
+msgid "Example: Reboot"
+msgstr ""
+
+#. 命令输入
+#: src/ui/quick_command_bar.c:269
+msgid "Content to Send (supports \\n and \\r):"
+msgstr ""
+
+#: src/ui/quick_command_bar.c:274
+msgid "Example: reboot\\n"
+msgstr ""
+
+#. 标题
+#: src/ui/session_sidebar.c:111 src/ui/session_sidebar.c:256
+msgid "Saved Sessions"
+msgstr ""
+
+#. 添加按钮
+#: src/ui/session_sidebar.c:144 src/ui/session_sidebar.c:260
+msgid "+ Add Session"
+msgstr ""
+
+#: src/ui/session_sidebar.c:233
+msgid "Delete Session"
+msgstr ""
+
+#: src/ui/session_sidebar.c:278
+msgid "No saved sessions yet"
+msgstr ""
+
+#: src/ui/session_sidebar.c:576
+msgid "Add Session"
+msgstr ""
+
+#: src/ui/session_sidebar.c:587
+msgid "Select connection type:"
+msgstr ""
+
+#: src/ui/session_sidebar.c:590
+msgid "🔌 Serial"
+msgstr ""
+
+#: src/ui/session_sidebar.c:594
+msgid "🖥️ SSH"
+msgstr "🖥️ SSH"
+
+#: src/ui/session_sidebar.c:598
+msgid "🌐 Network"
+msgstr ""
+
+#: src/ui/sftp_panel.c:162
+msgid "Parent directory"
+msgstr ""
+
+#: src/ui/sftp_panel.c:282
+msgid "Local Files"
+msgstr ""
+
+#: src/ui/sftp_panel.c:304
+msgid "Upload to remote ->"
+msgstr ""
+
+#: src/ui/sftp_panel.c:310
+msgid "<- Download to local"
+msgstr ""
+
+#: src/ui/sftp_panel.c:321
+msgid "Remote Files (SSH)"
+msgstr ""
+
+#: src/ui/sftp_panel.c:344
+msgid "Ready"
+msgstr ""
+
+#. 状态栏
+#: src/ui/sftp_panel.c:349
+msgid "Select a file, then click an arrow button to transfer it"
+msgstr ""
+
+#: src/ui/sftp_panel.c:372 src/ui/sftp_panel.c:443
+msgid "Unable to read directory"
+msgstr ""
+
+#: src/ui/sftp_panel.c:434
+msgid "Not connected to an SFTP server"
+msgstr ""
+
+#: src/ui/sftp_panel.c:585 src/ui/sftp_panel.c:604
+msgid "Upload"
+msgstr ""
+
+#: src/ui/sftp_panel.c:585 src/ui/sftp_panel.c:604
+msgid "Download"
+msgstr ""
+
+#: src/ui/sftp_panel.c:586
+#, c-format
+msgid "%s completed: %s (%.1f s, average %s/s)"
+msgstr ""
+
+#: src/ui/sftp_panel.c:591
+msgid "Completed"
+msgstr ""
+
+#: src/ui/sftp_panel.c:605
+#, c-format
+msgid "%s failed: %s"
+msgstr ""
+
+#: src/ui/sftp_panel.c:607
+msgid "Failed"
+msgstr ""
+
+#: src/ui/sftp_panel.c:648 src/ui/sftp_panel.c:697
+msgid "Error: not connected to SFTP"
+msgstr ""
+
+#: src/ui/sftp_panel.c:654
+msgid "Select a file to upload on the left"
+msgstr ""
+
+#: src/ui/sftp_panel.c:660
+msgid "Select a file only; directory uploads are not supported"
+msgstr ""
+
+#: src/ui/sftp_panel.c:680
+msgid "Preparing upload..."
+msgstr ""
+
+#: src/ui/sftp_panel.c:681
+msgid "Uploading..."
+msgstr ""
+
+#: src/ui/sftp_panel.c:703
+msgid "Select a file to download on the right"
+msgstr ""
+
+#: src/ui/sftp_panel.c:709
+msgid "Select a file only; directory downloads are not supported"
+msgstr ""
+
+#: src/ui/sftp_panel.c:729
+msgid "Preparing download..."
+msgstr ""
+
+#: src/ui/sftp_panel.c:730
+msgid "Downloading..."
+msgstr ""
+
+#: src/ui/sftp_panel.c:765
+msgid "SFTP connected. Select a file and click an arrow to transfer it"
+msgstr ""
+
+#. 状态文本
+#: src/ui/sftp_panel.c:788 src/ui/statusbar.c:85 src/ui/statusbar.c:158
+msgid "Disconnected"
+msgstr "未連線"
+
+#: src/ui/sftp_panel.c:808
+msgid "Unable to create SSH session"
+msgstr ""
+
+#: src/ui/sftp_panel.c:821
+msgid "SSH connection failed"
+msgstr ""
+
+#: src/ui/sftp_panel.c:831
+msgid "SSH authentication failed"
+msgstr ""
+
+#: src/ui/sftp_panel.c:855
+msgid ""
+"SFTP connected (separate session). Terminal and file operations can run "
+"together"
+msgstr ""
+
+#. 日志状态
+#: src/ui/statusbar.c:116 src/ui/statusbar.c:198
+msgid "Log: OFF"
+msgstr "記錄: OFF"
+
+#: src/ui/statusbar.c:145
+msgid "Connected"
+msgstr "已連線"
+
+#: src/ui/statusbar.c:151
+msgid "Connecting..."
+msgstr "連線中..."
+
+#: src/ui/statusbar.c:198
+msgid "Log: ON"
+msgstr "記錄: ON"
+
+#: src/ui/tab_manager.c:67
+msgid "Previous tab"
+msgstr ""
+
+#: src/ui/tab_manager.c:73
+msgid "Next tab"
+msgstr ""
+
+#: src/ui/tab_manager.c:212
+msgid "Tiled"
+msgstr "平鋪"
+
+#. 标题
+#: src/ui/welcome_page.c:87 src/ui/welcome_page.c:189
+msgid "Welcome to MyTerminal"
+msgstr "歡迎使用 MyTerminal"
+
+#. 副标题
+#: src/ui/welcome_page.c:93 src/ui/welcome_page.c:190
+msgid ""
+"Open the File menu and create a new connection to start a terminal session."
+msgstr "請從「檔案」選單建立新連線，開始終端工作階段。"
+
+#: src/ui/welcome_page.c:133 src/ui/welcome_page.c:192
+msgid "SSH"
+msgstr "SSH"
+
+#: src/ui/welcome_page.c:146 src/ui/welcome_page.c:193
+msgid "Network Serial"
+msgstr "網路串列埠"
+
+#. 提示信息
+#: src/ui/welcome_page.c:157 src/ui/welcome_page.c:194
+msgid ""
+"Shortcuts: Ctrl+N for serial, Ctrl+Shift+S for SSH, Ctrl+W to close the "
+"current tab"
+msgstr "快捷鍵：Ctrl+N 建立串列埠，Ctrl+Shift+S 建立 SSH，Ctrl+W 關閉目前分頁"
+
+#: src/utils/logger.c:36
+msgid "Session started"
+msgstr ""
+
+#: src/utils/logger.c:50
+msgid "Session ended"
+msgstr ""
+
+#~ msgid "Language Updated"
+#~ msgstr "語言已更新"
+
+#~ msgid ""
+#~ "The language preference has been saved. Restart the application to apply "
+#~ "all interface text."
+#~ msgstr "語言偏好已儲存。請重新啟動應用程式以套用所有介面文字。"
+
+#~ msgid ""
+#~ "Split view does not currently support SSH terminals.\n"
+#~ "Use File -> Connect to SSH Server to open a new tab."
+#~ msgstr ""
+#~ "分割檢視目前不支援 SSH 終端。\n"
+#~ "請使用「檔案 -> 連線 SSH 伺服器」開啟新分頁。"
+
+#~ msgid ""
+#~ "Horizontal split is not available for this view.\n"
+#~ "Tip: drag a tab into a separate window to place terminals side by side."
+#~ msgstr ""
+#~ "目前檢視不支援水平分割。\n"
+#~ "提示：可將分頁拖到獨立視窗中並排顯示。"
+
+#~ msgid ""
+#~ "Vertical split is not available for this view.\n"
+#~ "Tip: drag a tab into a separate window to stack terminals separately."
+#~ msgstr ""
+#~ "目前檢視不支援垂直分割。\n"
+#~ "提示：可將分頁拖到獨立視窗中分開上下顯示。"
+
+#~ msgid "Multi-protocol terminal workspace"
+#~ msgstr "多協定終端工作區"

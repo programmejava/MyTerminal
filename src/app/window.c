@@ -23,6 +23,7 @@
 #include "../ui/dialogs/keyword_dialog.h"
 #include "../ui/dialogs/alert_log_dialog.h"
 #include "../ui/split_container.h"
+#include "../ui/tile_container.h"
 #include "../ui/multi_exec_bar.h"
 #include "../ui/sftp_panel.h"
 #include "../ui/dialogs/tunnel_dialog.h"
@@ -82,6 +83,13 @@ G_DEFINE_TYPE(MyTerminalWindow, my_terminal_window, ADW_TYPE_APPLICATION_WINDOW)
 static gboolean on_serial_scan_timer(gpointer user_data);
 static int get_monitor_width_for_window(GtkWindow *window);
 static int get_monitor_height_for_window(GtkWindow *window);
+static gboolean on_stats_timer(gpointer user_data);
+static void on_tab_selected_changed(GObject *view, GParamSpec *pspec, gpointer user_data);
+static void refresh_statusbar_for_current_tab(MyTerminalWindow *self);
+static void do_tile_terminals(MyTerminalWindow *self, int rows, int cols);
+static void do_untile(MyTerminalWindow *self);
+static TileContainer *get_current_tile_container(MyTerminalWindow *self);
+static gboolean try_add_terminal_to_current_tile(MyTerminalWindow *self, GtkWidget *terminal);
 static gboolean window_should_use_compact_sidebar(MyTerminalWindow *self);
 static gboolean window_should_use_compact_ui(MyTerminalWindow *self);
 
@@ -580,33 +588,8 @@ split_horizontal_activated(GSimpleAction *action G_GNUC_UNUSED,
                            gpointer user_data)
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
-    TabManager *tm = TAB_MANAGER(self->tab_manager);
-    
-    /* Get current tab's container */
-    GtkWidget *current_tab = tab_manager_get_current_page(tm);
-    if (!current_tab) {
-        g_warning("No current tab for split");
-        return;
-    }
-    
-    /* 检查当前内容是否已经是分屏 */
-    GtkWidget *parent = gtk_widget_get_parent(current_tab);
-    if (!parent || !GTK_IS_PANED(parent)) {
-        /* 首次分屏：用GtkPaned包裹当前内容 */
-        
-        /* 如果是SSH终端，提示用户 */
-        if (SSH_IS_TERMINAL(current_tab)) {
-            show_info_dialog(GTK_WIDGET(self), _("Notice"),
-                _("Split view does not currently support SSH terminals.\nUse File -> Connect to SSH Server to open a new tab."));
-            return;
-        }
-        
-        show_info_dialog(GTK_WIDGET(self), _("Notice"),
-            _("Horizontal split is not available for this view.\nTip: drag a tab into a separate window to place terminals side by side."));
-        return;
-    }
-    
-    g_message("Already in split mode or unsupported layout");
+    /* 2 列平铺（左右） */
+    do_tile_terminals(self, 1, 2);
 }
 
 /* 动作回调 - 垂直分屏 */
@@ -616,30 +599,8 @@ split_vertical_activated(GSimpleAction *action G_GNUC_UNUSED,
                          gpointer user_data)
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
-    TabManager *tm = TAB_MANAGER(self->tab_manager);
-    
-    GtkWidget *current_tab = tab_manager_get_current_page(tm);
-    if (!current_tab) {
-        g_warning("No current tab for split");
-        return;
-    }
-    
-    /* 检查当前内容是否已经是分屏 */
-    GtkWidget *parent = gtk_widget_get_parent(current_tab);
-    if (!parent || !GTK_IS_PANED(parent)) {
-        /* 如果是SSH终端，提示用户 */
-        if (SSH_IS_TERMINAL(current_tab)) {
-            show_info_dialog(GTK_WIDGET(self), _("Notice"),
-                _("Split view does not currently support SSH terminals.\nUse File -> Connect to SSH Server to open a new tab."));
-            return;
-        }
-        
-        show_info_dialog(GTK_WIDGET(self), _("Notice"),
-            _("Vertical split is not available for this view.\nTip: drag a tab into a separate window to stack terminals separately."));
-        return;
-    }
-    
-    g_message("Already in split mode or unsupported layout");
+    /* 2 行平铺（上下） */
+    do_tile_terminals(self, 2, 1);
 }
 
 /* 动作回调 - 取消分屏 */
@@ -649,17 +610,40 @@ unsplit_activated(GSimpleAction *action G_GNUC_UNUSED,
                   gpointer user_data)
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
-    TabManager *tm = TAB_MANAGER(self->tab_manager);
-    
-    GtkWidget *current_tab = tab_manager_get_current_page(tm);
-    if (!current_tab) {
-        g_warning("No current tab for unsplit");
-        return;
-    }
-    
-    g_message("Unsplit requested for current tab");
-    
-    /* TODO: Remove split from current container */
+    do_untile(self);
+}
+
+/* 网格平铺动作 (2x2, 2x3, 3x2, 3x3) */
+static void
+tile_2x2_activated(GSimpleAction *action G_GNUC_UNUSED,
+                   GVariant *parameter G_GNUC_UNUSED,
+                   gpointer user_data)
+{
+    do_tile_terminals(MY_TERMINAL_WINDOW(user_data), 2, 2);
+}
+
+static void
+tile_2x3_activated(GSimpleAction *action G_GNUC_UNUSED,
+                   GVariant *parameter G_GNUC_UNUSED,
+                   gpointer user_data)
+{
+    do_tile_terminals(MY_TERMINAL_WINDOW(user_data), 2, 3);
+}
+
+static void
+tile_3x2_activated(GSimpleAction *action G_GNUC_UNUSED,
+                   GVariant *parameter G_GNUC_UNUSED,
+                   gpointer user_data)
+{
+    do_tile_terminals(MY_TERMINAL_WINDOW(user_data), 3, 2);
+}
+
+static void
+tile_3x3_activated(GSimpleAction *action G_GNUC_UNUSED,
+                   GVariant *parameter G_GNUC_UNUSED,
+                   gpointer user_data)
+{
+    do_tile_terminals(MY_TERMINAL_WINDOW(user_data), 3, 3);
 }
 
 /* 动作回调 - 切换多终端执行栏 */
@@ -811,10 +795,6 @@ log_settings_activated(GSimpleAction *action G_GNUC_UNUSED,
     g_object_unref(dialog);
 }
 
-static gboolean on_stats_timer(gpointer user_data);
-static void on_tab_selected_changed(GObject *view, GParamSpec *pspec, gpointer user_data);
-static void refresh_statusbar_for_current_tab(MyTerminalWindow *self);
-
 static void
 my_terminal_window_init(MyTerminalWindow *self)
 {
@@ -845,6 +825,10 @@ my_terminal_window_init(MyTerminalWindow *self)
         {"split-horizontal", split_horizontal_activated, NULL, NULL, NULL, {0}},
         {"split-vertical", split_vertical_activated, NULL, NULL, NULL, {0}},
         {"unsplit", unsplit_activated, NULL, NULL, NULL, {0}},
+        {"tile-2x2", tile_2x2_activated, NULL, NULL, NULL, {0}},
+        {"tile-2x3", tile_2x3_activated, NULL, NULL, NULL, {0}},
+        {"tile-3x2", tile_3x2_activated, NULL, NULL, NULL, {0}},
+        {"tile-3x3", tile_3x3_activated, NULL, NULL, NULL, {0}},
         {"toggle-multi-exec", toggle_multi_exec_activated, NULL, NULL, NULL, {0}},
         {"toggle-sftp", toggle_sftp_activated, NULL, NULL, NULL, {0}},
         {"ssh-tunnel", ssh_tunnel_activated, NULL, NULL, NULL, {0}},
@@ -913,6 +897,20 @@ my_terminal_window_init(MyTerminalWindow *self)
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(self->sidebar_toggle), TRUE);
     g_signal_connect(self->sidebar_toggle, "toggled", G_CALLBACK(on_sidebar_toggle_clicked), self);
     adw_header_bar_pack_start(ADW_HEADER_BAR(self->header_bar), self->sidebar_toggle);
+    
+    /* 网格平铺按钮 (工具栏入口) */
+    GMenu *tile_menu = g_menu_new();
+    g_menu_append(tile_menu, _("2×2 Grid"), "win.tile-2x2");
+    g_menu_append(tile_menu, _("2×3 Grid"), "win.tile-2x3");
+    g_menu_append(tile_menu, _("3×2 Grid"), "win.tile-3x2");
+    g_menu_append(tile_menu, _("3×3 Grid"), "win.tile-3x3");
+    
+    GtkWidget *tile_button = gtk_menu_button_new();
+    gtk_widget_set_tooltip_text(tile_button, _("Tile terminals in a grid"));
+    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(tile_button), "view-grid-symbolic");
+    gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(tile_button), G_MENU_MODEL(tile_menu));
+    adw_header_bar_pack_start(ADW_HEADER_BAR(self->header_bar), tile_button);
+    g_object_unref(tile_menu);
     
     gtk_box_append(GTK_BOX(self->main_box), self->header_bar);
     
@@ -1039,6 +1037,137 @@ on_tab_selected_changed(GObject *view G_GNUC_UNUSED,
     refresh_statusbar_for_current_tab(self);
 }
 
+/* 获取当前 tab 中的平铺容器（若当前 tab 内容已是 TileContainer） */
+static TileContainer *
+get_current_tile_container(MyTerminalWindow *self)
+{
+    if (!self || !self->tab_manager) return NULL;
+    GtkWidget *cur = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
+    if (cur && MY_IS_TILE_CONTAINER(cur)) {
+        return MY_TILE_CONTAINER(cur);
+    }
+    return NULL;
+}
+
+/* 网格平铺：把当前所有 tab 的终端内容搬进当前 tab 的平铺容器，并关闭其他 tab */
+static void
+do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
+{
+    if (!self || !self->tab_manager) return;
+
+    TabManager *tm = TAB_MANAGER(self->tab_manager);
+    AdwTabView *view = tab_manager_get_view(tm);
+    if (!view) return;
+
+    int n = adw_tab_view_get_n_pages(view);
+    if (n <= 1) {
+        /* 只有 1 个 tab：把当前 tab 内容包装进 TileContainer */
+        GtkWidget *cur = tab_manager_get_current_page(tm);
+        if (!cur) return;
+
+        /* 如果当前已经是平铺容器，仅调整预设 */
+        if (MY_IS_TILE_CONTAINER(cur)) {
+            tile_container_set_preset(MY_TILE_CONTAINER(cur), rows, cols);
+            return;
+        }
+
+        GtkWidget *tile = tile_container_new();
+        tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
+        /* 搬运当前内容到网格 */
+        gtk_widget_unparent(cur);
+        tile_container_add_terminal(MY_TILE_CONTAINER(tile), cur);
+        /* 用 TileContainer 替换当前 tab 内容（replace 会清空所有页并重建） */
+        tab_manager_replace_current_content(tm, tile);
+        gtk_widget_set_visible(tile, TRUE);
+        return;
+    }
+
+    /* 收集所有 tab 的终端内容 */
+    GPtrArray *contents = tab_manager_get_all_contents(tm);
+    if (!contents || contents->len == 0) {
+        if (contents) g_ptr_array_free(contents, TRUE);
+        return;
+    }
+
+    /* 新建平铺容器 */
+    GtkWidget *tile = tile_container_new();
+    tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
+
+    /* 把所有 tab 内容 unparent 并加入网格 */
+    for (guint i = 0; i < contents->len; i++) {
+        GtkWidget *term = g_ptr_array_index(contents, i);
+        if (!term) continue;
+        gtk_widget_unparent(term);
+        tile_container_add_terminal(MY_TILE_CONTAINER(tile), term);
+    }
+
+    /* 清空所有页并重建为单个平铺 tab */
+    tab_manager_replace_current_content(tm, tile);
+    gtk_widget_set_visible(tile, TRUE);
+
+    g_ptr_array_free(contents, TRUE);
+}
+
+/* 取消平铺：把网格中的终端拆分为独立 tab */
+static void
+do_untile(MyTerminalWindow *self)
+{
+    if (!self || !self->tab_manager) return;
+
+    TileContainer *tile = get_current_tile_container(self);
+    if (!tile) return;
+
+    GPtrArray *terms = tile_container_get_terminals(tile);
+    if (!terms || terms->len == 0) {
+        if (terms) g_ptr_array_free(terms, TRUE);
+        return;
+    }
+
+    TabManager *tm = TAB_MANAGER(self->tab_manager);
+
+    /* 第一个终端保留在当前 tab */
+    GtkWidget *first = g_ptr_array_index(terms, 0);
+    gtk_widget_unparent(first);
+    tab_manager_replace_current_content(tm, first);
+
+    /* 其余终端各开一个新 tab */
+    for (guint i = 1; i < terms->len; i++) {
+        GtkWidget *term = g_ptr_array_index(terms, i);
+        if (!term) continue;
+        gtk_widget_unparent(term);
+
+        const char *conn_id = NULL;
+        if (TERMINAL_IS_TAB(term)) {
+            conn_id = terminal_tab_get_connection_id(TERMINAL_TAB(term));
+        }
+        char *title = conn_id && *conn_id ? g_strdup(conn_id) : g_strdup(_("Terminal"));
+        tab_manager_add_tab(tm, term, title, TRUE);
+        g_free(title);
+    }
+
+    g_ptr_array_free(terms, TRUE);
+}
+
+/* 新建连接时，若当前 tab 是平铺网格且未满，则将终端加入网格并返回 TRUE；
+ * 否则返回 FALSE（调用方应新开 tab）。 */
+static gboolean
+try_add_terminal_to_current_tile(MyTerminalWindow *self, GtkWidget *terminal)
+{
+    TileContainer *tile = get_current_tile_container(self);
+    if (!tile) return FALSE;
+
+    /* 网格已满时自动扩列加入；仅当已达最大 4x4 上限时才新开 tab */
+    if (tile_container_get_capacity(tile) >= 16 && tile_container_is_full(tile)) {
+        return FALSE;
+    }
+
+    gtk_widget_unparent(terminal);
+    tile_container_add_terminal(tile, terminal);
+    gtk_widget_set_visible(terminal, TRUE);
+    tile_container_set_focused(tile, terminal);
+    return TRUE;
+}
+
 static void
 my_terminal_window_dispose(GObject *object)
 {
@@ -1091,9 +1220,14 @@ my_terminal_window_add_serial_tab(MyTerminalWindow *self, SerialConfig *config)
     }
 
     GtkWidget *terminal = serial_terminal_new(config);
-    char *title = config->port_name ? g_path_get_basename(config->port_name) : g_strdup(_("Serial"));
-    tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
-    g_free(title);
+
+    /* 尝试加入当前平铺网格（若当前 tab 是网格且未满） */
+    gboolean added_to_tile = try_add_terminal_to_current_tile(self, terminal);
+    if (!added_to_tile) {
+        char *title = config->port_name ? g_path_get_basename(config->port_name) : g_strdup(_("Serial"));
+        tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
+        g_free(title);
+    }
     
     /* 设置连接ID用于保存外观配置 */
     terminal_tab_set_connection_id(TERMINAL_TAB(terminal), config->port_name);
@@ -1126,9 +1260,14 @@ void
 my_terminal_window_add_ssh_tab(MyTerminalWindow *self, SSHConfig *config)
 {
     GtkWidget *terminal = ssh_terminal_new(config);
-    char *title = g_strdup_printf("%s@%s", config->username, config->hostname);
-    tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
-    g_free(title);
+
+    /* 尝试加入当前平铺网格（若当前 tab 是网格且未满） */
+    gboolean added_to_tile = try_add_terminal_to_current_tile(self, terminal);
+    if (!added_to_tile) {
+        char *title = g_strdup_printf("%s@%s", config->username, config->hostname);
+        tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
+        g_free(title);
+    }
     
     /* 设置连接ID */
     char *conn_id = g_strdup_printf("%s@%s:%d", config->username, config->hostname, config->port);
@@ -1169,10 +1308,15 @@ void
 my_terminal_window_add_net_serial_tab_with_config(MyTerminalWindow *self, NetSerialConfig *config)
 {
     GtkWidget *terminal = net_terminal_new(config);
-    char *title = g_strdup_printf("%s:%d", config->address, config->port);
-    tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
-    g_free(title);
-    
+
+    /* 尝试加入当前平铺网格 */
+    gboolean added_to_tile = try_add_terminal_to_current_tile(self, terminal);
+    if (!added_to_tile) {
+        char *title = g_strdup_printf("%s:%d", config->address, config->port);
+        tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
+        g_free(title);
+    }
+
     /* 连接 */
     terminal_tab_connect(TERMINAL_TAB(terminal));
 }
@@ -1182,12 +1326,16 @@ my_terminal_window_add_server_tab(MyTerminalWindow *self, ForwardConfig *config)
 {
     GtkWidget *terminal = server_terminal_new(config);
     
-    const char *source_name = config->source_terminal ? 
-        terminal_tab_get_connection_id(config->source_terminal) : "Unknown";
-    const char *proto = config->protocol == 0 ? "TCP" : "UDP";
-    char *title = g_strdup_printf("Fwd: %s (%s:%d)", source_name, proto, config->local_port);
-    tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
-    g_free(title);
+    /* 尝试加入当前平铺网格 */
+    gboolean added_to_tile = try_add_terminal_to_current_tile(self, terminal);
+    if (!added_to_tile) {
+        const char *source_name = config->source_terminal ? 
+            terminal_tab_get_connection_id(config->source_terminal) : "Unknown";
+        const char *proto = config->protocol == 0 ? "TCP" : "UDP";
+        char *title = g_strdup_printf("Fwd: %s (%s:%d)", source_name, proto, config->local_port);
+        tab_manager_add_tab(TAB_MANAGER(self->tab_manager), terminal, title, TRUE);
+        g_free(title);
+    }
     
     /* 连接 */
     terminal_tab_connect(TERMINAL_TAB(terminal));
