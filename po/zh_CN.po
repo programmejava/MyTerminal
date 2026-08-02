@@ -682,6 +682,12 @@ msgstr "RTS: 高电平 (点击拉低)"
 msgid "RTS: low level (click to drive high)"
 msgstr "RTS: 低电平 (点击拉高)"
 
+msgid "Local echo ON: input is shown locally (for devices without echo)"
+msgstr "本地回显开: 输入在本地显示 (适用于无回显的设备)"
+
+msgid "Local echo OFF: rely on remote echo (for Linux login etc.)"
+msgstr "本地回显关: 依赖远端回显 (适用于登录Linux等场景)"
+
 msgid "Error: unable to open serial port\n"
 msgstr "错误: 无法打开串口\n"
 

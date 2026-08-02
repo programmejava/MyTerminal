@@ -20,10 +20,12 @@ struct _SerialTerminal {
     guint read_source_id;
     guint reconnect_source_id;  /* 自动重连定时器 */
     gboolean auto_reconnect;    /* 是否启用自动重连 */
+    guint read_error_count;     /* 连续读取错误计数，防止瞬时错误触发重连 */
 
     /* DTR/RTS 控制按钮 */
     GtkWidget *dtr_btn;
     GtkWidget *rts_btn;
+    GtkWidget *echo_btn;  /* 本地回显开关按钮 */
 };
 
 G_DEFINE_TYPE(SerialTerminal, serial_terminal, TERMINAL_TAB_TYPE)
@@ -75,8 +77,10 @@ serial_terminal_init(SerialTerminal *self)
     self->read_source_id = 0;
     self->reconnect_source_id = 0;
     self->auto_reconnect = TRUE;
+    self->read_error_count = 0;
     self->dtr_btn = NULL;
     self->rts_btn = NULL;
+    self->echo_btn = NULL;
 }
 
 static void
@@ -89,6 +93,17 @@ on_dtr_toggled(GtkToggleButton *btn, gpointer user_data)
     }
     gtk_widget_set_tooltip_text(GTK_WIDGET(btn),
         active ? _("DTR: high level (click to drive low)") : _("DTR: low level (click to drive high)"));
+}
+
+static void
+on_echo_toggled(GtkToggleButton *btn, gpointer user_data)
+{
+    SerialTerminal *self = SERIAL_TERMINAL(user_data);
+    gboolean active = gtk_toggle_button_get_active(btn);
+    terminal_tab_set_local_echo(TERMINAL_TAB(self), active);
+    gtk_widget_set_tooltip_text(GTK_WIDGET(btn),
+        active ? _("Local echo ON: input is shown locally (for devices without echo)") :
+                 _("Local echo OFF: rely on remote echo (for Linux login etc.)"));
 }
 
 static void
@@ -196,15 +211,21 @@ on_data_available(gpointer user_data)
     if (len > 0) {
         terminal_tab_append_data(TERMINAL_TAB(self), buffer, len, FALSE);
         terminal_tab_notify_data_received(TERMINAL_TAB(self), buffer, len);
-    } else if (len < 0) {
-        /* 读取出错，设备可能已断开 */
-        self->read_source_id = 0;
-        serial_port_close(self->port);
-        serial_port_free(self->port);
-        self->port = NULL;
-        terminal_tab_append_text(TERMINAL_TAB(self), _("\n[Serial disconnected]\n"));
-        start_reconnect_timer(self);
-        return G_SOURCE_REMOVE;
+    } else if (len == 0) {
+        /* 无数据可用（cdc_acm 设备瞬时无数据是正常的），继续轮询 */
+    } else {
+        /* 读取出错。注意：cdc_acm 设备在无数据或瞬时状态时可能返回负值，
+         * 不要立即判定为设备断开；连续多次失败才执行断开/重连，避免竞态。 */
+        if (++self->read_error_count >= 5) {
+            self->read_source_id = 0;
+            self->read_error_count = 0;
+            serial_port_close(self->port);
+            serial_port_free(self->port);
+            self->port = NULL;
+            terminal_tab_append_text(TERMINAL_TAB(self), _("\n[Serial disconnected]\n"));
+            start_reconnect_timer(self);
+            return G_SOURCE_REMOVE;
+        }
     }
     
     return G_SOURCE_CONTINUE;
@@ -245,6 +266,7 @@ serial_terminal_connect(TerminalTab *tab)
     }
     /* 重新启用自动重连（每次主动 connect 都视为用户期望保持连接） */
     self->auto_reconnect = TRUE;
+    self->read_error_count = 0;
     
     self->port = serial_port_new();
     
@@ -337,6 +359,15 @@ serial_terminal_new(const SerialConfig *config)
         gtk_widget_set_tooltip_text(self->rts_btn, _("RTS: low level (click to drive high)"));
         g_signal_connect(self->rts_btn, "toggled", G_CALLBACK(on_rts_toggled), self);
         gtk_box_append(GTK_BOX(toolbar), self->rts_btn);
+
+        /* 本地回显开关：裸串口默认开（本地显示输入），
+         * 登录 Linux 等对端有回显的场合关闭，避免双重显示。 */
+        self->echo_btn = gtk_toggle_button_new_with_label("Echo");
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(self->echo_btn), TRUE);
+        gtk_widget_set_tooltip_text(self->echo_btn,
+            _("Local echo ON: input is shown locally (for devices without echo)"));
+        g_signal_connect(self->echo_btn, "toggled", G_CALLBACK(on_echo_toggled), self);
+        gtk_box_append(GTK_BOX(toolbar), self->echo_btn);
     }
 
     return GTK_WIDGET(self);

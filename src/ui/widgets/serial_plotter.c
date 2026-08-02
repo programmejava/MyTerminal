@@ -120,22 +120,38 @@ draw_function(GtkDrawingArea *area G_GNUC_UNUSED,
         GdkRGBA color = PLOT_COLORS[i % G_N_ELEMENTS(PLOT_COLORS)];
         cairo_set_source_rgba(cr, color.red, color.green, color.blue, 1.0);
         
-        double x_step = (double)width / (self->history_size > 1 ? self->history_size - 1 : 1);
-        
+        double x_step;
+        guint start = 0;
+        guint n = data->len;
+
+        if (self->auto_scroll) {
+            /* 滚动模式：只绘制最近 history_size 个点，并均匀铺满整个宽度 */
+            if (n > (guint)self->history_size) {
+                start = n - self->history_size;
+                n = self->history_size;
+            }
+            x_step = (double)width / (n > 1 ? n - 1 : 1);
+        } else {
+            /* 非滚动模式：固定步长，数据从左侧开始累积（不铺满、不滚动） */
+            start = 0;
+            n = MIN(data->len, (guint)self->history_size);
+            x_step = (double)width / (self->history_size > 1 ? self->history_size - 1 : 1);
+        }
+
         /* 特殊处理只有1个点的情况 */
-        if (data->len == 1) {
-            double val = g_array_index(data, double, 0);
+        if (n == 1) {
+            double val = g_array_index(data, double, start);
             double y = height - ((val - min_val) / y_range * height);
             cairo_arc(cr, 2.0, y, 3.0, 0, 2 * M_PI);
             cairo_fill(cr);
             continue;
         }
 
-        for (guint j = 0; j < data->len; j++) {
-            double val = g_array_index(data, double, j);
+        for (guint j = 0; j < n; j++) {
+            double val = g_array_index(data, double, start + j);
             double y = height - ((val - min_val) / y_range * height);
             double x = j * x_step;
-            
+
             if (j == 0) {
                 cairo_move_to(cr, x, y);
             } else {
@@ -223,9 +239,21 @@ serial_plotter_add_values(SerialPlotter *self, const double *values, int count)
         g_ptr_array_add(self->channels, array);
     }
     
-    for (int i = 0; i < count; i++) {
+    /* 保持各通道等长对齐：
+     * 若本次提供的通道数少于已建立的通道数，缺失通道用上一个值填充（水平延伸），
+     * 避免各通道数据长度不一致导致波形 X 轴错位。 */
+    for (guint i = 0; i < self->channels->len; i++) {
         GArray *data = g_ptr_array_index(self->channels, i);
-        double val = values[i];
+        double val;
+        
+        if (i < (guint)count) {
+            val = values[i];
+        } else if (data->len > 0) {
+            val = g_array_index(data, double, data->len - 1);
+        } else {
+            val = 0.0;
+        }
+        
         g_array_append_val(data, val);
         
         /* 限制长度 */
@@ -253,5 +281,13 @@ serial_plotter_clear(SerialPlotter *self)
     if (self->channels) {
         g_ptr_array_set_size(self->channels, 0);
     }
+    gtk_widget_queue_draw(self->drawing_area);
+}
+
+void
+serial_plotter_set_auto_scroll(SerialPlotter *self, gboolean auto_scroll)
+{
+    g_return_if_fail(MY_IS_SERIAL_PLOTTER(self));
+    self->auto_scroll = auto_scroll;
     gtk_widget_queue_draw(self->drawing_area);
 }

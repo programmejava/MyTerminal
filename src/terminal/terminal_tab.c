@@ -244,6 +244,14 @@ on_plotter_toggled(GtkToggleButton *button, gpointer user_data)
         if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(priv->hex_toggle)))
              gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(priv->hex_toggle), FALSE);
     } else {
+        /* 关闭绘图时清空缓冲与已有波形 */
+        if (priv->plot_buffer) {
+            g_string_truncate(priv->plot_buffer, 0);
+        }
+        if (priv->plotter) {
+            serial_plotter_clear(MY_SERIAL_PLOTTER(priv->plotter));
+        }
+
         if (priv->hex_mode) {
              gtk_stack_set_visible_child_name(GTK_STACK(priv->stack), "hex");
         } else {
@@ -738,7 +746,10 @@ static void
 start_auto_logging(TerminalTab *self, gboolean force)
 {
     TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
-    AppConfig *config = my_terminal_app_get_config(MY_TERMINAL_APP(g_application_get_default()));
+    GApplication *app = g_application_get_default();
+    if (!app || !MY_TERMINAL_IS_APP(app)) return;
+    AppConfig *config = my_terminal_app_get_config(MY_TERMINAL_APP(app));
+    if (!config) return;
     
     /* 先关闭可能的旧日志 */
     stop_auto_logging(self);
@@ -1042,6 +1053,13 @@ terminal_tab_append_data(TerminalTab *self, const guint8 *data, gsize len, gbool
         
         g_string_append_len(priv->plot_buffer, (const char *)data, len);
         
+        /* 防止无换行的长数据流导致 plot_buffer 无限增长 */
+        #define PLOT_BUFFER_MAX_SIZE 65536
+        if (priv->plot_buffer->len > PLOT_BUFFER_MAX_SIZE) {
+            gsize trim = priv->plot_buffer->len - PLOT_BUFFER_MAX_SIZE;
+            g_string_erase(priv->plot_buffer, 0, trim);
+        }
+        
         char *p;
         while ((p = strchr(priv->plot_buffer->str, '\n')) != NULL) {
             *p = '\0'; // Terminate line
@@ -1069,6 +1087,10 @@ terminal_tab_append_data(TerminalTab *self, const guint8 *data, gsize len, gbool
             }
             g_string_erase(priv->plot_buffer, 0, (p - priv->plot_buffer->str) + 1);
         }
+
+        /* 绘图模式下数据已被示波器消费，不再 feed 给终端/触发关键词告警，
+         * 避免 CSV 数据在终端里刷屏。 */
+        return;
     }
     
     /* 先检查关键词警告（在非HEX模式下） - 使用滚动缓冲区累积数据 */

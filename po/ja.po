@@ -168,6 +168,12 @@ msgstr "シリアルポート %s を検出しましたが、現在のユーザ�
 msgid "Detected new serial port %s and opened it using saved parameters"
 msgstr "新しいシリアルポート %s を検出し、保存済みの設定で開きました"
 
+msgid "Local echo ON: input is shown locally (for devices without echo)"
+msgstr "ローカルエコーON: 入力をローカルで表示します（エコーなしのデバイス向け）"
+
+msgid "Local echo OFF: rely on remote echo (for Linux login etc.)"
+msgstr "ローカルエコーOFF: リモートエコーに依存します（Linuxログインなど向け）"
+
 msgid "Send failed: %s"
 msgstr "送信に失敗しました: %s"
 

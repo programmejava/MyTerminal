@@ -168,6 +168,12 @@ msgstr "偵測到串列埠 %s，但目前使用者沒有讀寫權限"
 msgid "Detected new serial port %s and opened it using saved parameters"
 msgstr "偵測到新串列埠 %s，已依據儲存參數自動開啟"
 
+msgid "Local echo ON: input is shown locally (for devices without echo)"
+msgstr "本機回顯開: 輸入在本機顯示 (適用於無回顯的設備)"
+
+msgid "Local echo OFF: rely on remote echo (for Linux login etc.)"
+msgstr "本機回顯關: 依賴遠端回顯 (適用於登入Linux等場景)"
+
 msgid "Send failed: %s"
 msgstr "傳送失敗: %s"
 
