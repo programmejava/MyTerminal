@@ -12,6 +12,7 @@
 #include <json-glib/json-glib.h>
 #include "../../app/application.h"
 #include "../../config/app_config.h"
+#include "../../utils/secret_utils.h"
 #include "../../i18n.h"
 
 typedef struct {
@@ -176,16 +177,20 @@ on_ok_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
             json_builder_add_int_value(builder, config->auth_type);
             
             if (config->auth_type == 0 && config->password) {
+                 char *enc = secret_encrypt_string(config->password);
                  json_builder_set_member_name(builder, "password");
-                 json_builder_add_string_value(builder, config->password);
+                 json_builder_add_string_value(builder, enc ? enc : "");
+                 g_free(enc);
             } else if (config->auth_type == 1) {
                  if (config->private_key_path) {
                      json_builder_set_member_name(builder, "private_key_path");
                      json_builder_add_string_value(builder, config->private_key_path);
                  }
                  if (config->passphrase) {
+                     char *enc = secret_encrypt_string(config->passphrase);
                      json_builder_set_member_name(builder, "passphrase");
-                     json_builder_add_string_value(builder, config->passphrase);
+                     json_builder_add_string_value(builder, enc ? enc : "");
+                     g_free(enc);
                  }
             }
             

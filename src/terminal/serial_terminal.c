@@ -40,8 +40,6 @@ serial_terminal_finalize(GObject *object)
 {
     SerialTerminal *self = SERIAL_TERMINAL(object);
     
-    serial_terminal_disconnect(TERMINAL_TAB(self));
-    
     if (self->config) {
         serial_config_free(self->config);
         self->config = NULL;
@@ -65,6 +63,11 @@ serial_terminal_dispose(GObject *object)
         g_source_remove(self->reconnect_source_id);
         self->reconnect_source_id = 0;
     }
+
+    /* 在 dispose 阶段（控件树仍有效）关闭端口；
+     * 不要在 finalize 里执行 terminal_tab_append_text —— 那时 widget 子树已拆除，
+     * 访问 priv->buffer 会导致段错误。 */
+    serial_terminal_disconnect(TERMINAL_TAB(self));
     
     G_OBJECT_CLASS(serial_terminal_parent_class)->dispose(object);
 }

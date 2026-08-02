@@ -7,6 +7,8 @@
 #include "../i18n.h"
 #include <json-glib/json-glib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <errno.h>
 
 struct _AppConfig {
     char *config_path;
@@ -186,6 +188,11 @@ app_config_load(AppConfig *config)
     
     if (!g_file_test(config->config_path, G_FILE_TEST_EXISTS)) {
         return TRUE; /* 使用默认值 */
+    }
+
+    /* 加载时立即收紧权限，保护可能已存在的敏感配置 */
+    if (chmod(config->config_path, 0600) != 0) {
+        g_warning("Failed to set config file permissions: %s", g_strerror(errno));
     }
     
     JsonParser *parser = json_parser_new();
@@ -555,6 +562,12 @@ app_config_save(AppConfig *config)
     if (!result) {
         g_warning("Failed to save configuration: %s", error->message);
         g_error_free(error);
+    } else {
+        /* 收紧配置文件权限为 600 (仅当前用户可读写)，
+         * 防止同组/其他用户读取其中的敏感信息 */
+        if (chmod(config->config_path, 0600) != 0) {
+            g_warning("Failed to set config file permissions: %s", g_strerror(errno));
+        }
     }
     
     json_node_unref(root);

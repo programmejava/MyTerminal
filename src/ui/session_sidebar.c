@@ -10,6 +10,7 @@
 #include "dialogs/serial_dialog.h"
 #include "dialogs/ssh_dialog.h"
 #include "dialogs/netserial_dialog.h"
+#include "../utils/secret_utils.h"
 #include <json-glib/json-glib.h>
 #include "../i18n.h"
 
@@ -453,13 +454,36 @@ on_row_activated(GtkListBox *list_box G_GNUC_UNUSED, GtkListBoxRow *row, gpointe
         config->auth_type = (config->auth_type == 1) ? 1 : 0;
                            
         if (config->auth_type == 0) {
-            config->password = json_object_has_member(params, "password") ?
-                              g_strdup(json_object_get_string_member(params, "password")) : NULL;
+            const char *enc_pw = json_object_has_member(params, "password") ?
+                                 json_object_get_string_member(params, "password") : NULL;
+            if (enc_pw && *enc_pw) {
+                char *dec = secret_decrypt_string(enc_pw);
+                if (dec) {
+                    config->password = dec;
+                } else if (secret_is_encrypted(enc_pw)) {
+                    /* 加密但无法解密（如跨机器迁移）：置空，避免使用密文 */
+                    config->password = NULL;
+                } else {
+                    /* 旧版明文配置：向后兼容 */
+                    config->password = g_strdup(enc_pw);
+                }
+            }
         } else {
             config->private_key_path = json_object_has_member(params, "private_key_path") ?
                                       g_strdup(json_object_get_string_member(params, "private_key_path")) : NULL;
-            config->passphrase = json_object_has_member(params, "passphrase") ?
-                                g_strdup(json_object_get_string_member(params, "passphrase")) : NULL;
+            const char *enc_phrase = json_object_has_member(params, "passphrase") ?
+                                     json_object_get_string_member(params, "passphrase") : NULL;
+            if (enc_phrase && *enc_phrase) {
+                char *dec = secret_decrypt_string(enc_phrase);
+                if (dec) {
+                    config->passphrase = dec;
+                } else if (secret_is_encrypted(enc_phrase)) {
+                    config->passphrase = NULL;
+                } else {
+                    /* 旧版明文配置：向后兼容 */
+                    config->passphrase = g_strdup(enc_phrase);
+                }
+            }
         }
         
         if (json_object_has_member(params, "term_type")) {

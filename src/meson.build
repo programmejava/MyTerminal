@@ -30,6 +30,7 @@ myterminal_sources = files(
   'utils/hex_utils.c',
   'utils/logger.c',
   'utils/file_transfer.c',
+  'utils/secret_utils.c',
   'ui/quick_command_bar.c',
   'ui/session_sidebar.c',
   'ui/dialogs/keyword_dialog.c',
@@ -47,6 +48,7 @@ myterminal_deps = [
   adwaita_dep,
   json_glib_dep,
   gio_dep,
+  openssl_dep,
 ]
 
 # 添加可选依赖

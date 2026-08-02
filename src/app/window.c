@@ -239,6 +239,17 @@ auto_open_serial_port(MyTerminalWindow *self, const char *port_name, gboolean an
 
     my_terminal_window_add_serial_tab(self, config);
 
+    /* 自动将新连接保存到历史会话列表，并刷新侧边栏 */
+    char *params_json = g_strdup_printf(
+        "{\"port\":\"%s\",\"baud_rate\":%d,\"data_bits\":%d,\"parity\":%d,\"stop_bits\":%d}",
+        config->port_name, config->baud_rate, config->data_bits, config->parity, config->stop_bits);
+    char *session_name = g_strdup_printf("%s (%d)", config->port_name, config->baud_rate);
+    app_config_add_saved_session(app_cfg, session_name, "serial", params_json);
+    app_config_save(app_cfg);
+    my_terminal_window_refresh_session_sidebar(self);
+    g_free(params_json);
+    g_free(session_name);
+
     if (announce) {
         char *msg = g_strdup_printf(_("Detected new serial port %s and opened it using saved parameters"), port_name);
         my_terminal_window_show_toast(self, msg);
@@ -801,6 +812,8 @@ log_settings_activated(GSimpleAction *action G_GNUC_UNUSED,
 }
 
 static gboolean on_stats_timer(gpointer user_data);
+static void on_tab_selected_changed(GObject *view, GParamSpec *pspec, gpointer user_data);
+static void refresh_statusbar_for_current_tab(MyTerminalWindow *self);
 
 static void
 my_terminal_window_init(MyTerminalWindow *self)
@@ -940,6 +953,11 @@ my_terminal_window_init(MyTerminalWindow *self)
     self->tab_manager = tab_manager_new();
     gtk_widget_set_vexpand(self->tab_manager, TRUE);
     gtk_widget_set_hexpand(self->tab_manager, TRUE);
+
+    /* 切换 tab 时刷新状态栏（连接信息/连接状态随当前 tab 变化） */
+    AdwTabView *tab_view = tab_manager_get_view(TAB_MANAGER(self->tab_manager));
+    g_signal_connect(tab_view, "notify::selected-page",
+                     G_CALLBACK(on_tab_selected_changed), self);
     
     /* 多终端执行栏 (默认隐藏) */
     self->multi_exec_bar = multi_exec_bar_new(TAB_MANAGER(self->tab_manager));
@@ -982,6 +1000,43 @@ on_stats_timer(gpointer user_data)
         statusbar_set_tx_count(MY_TERMINAL_STATUSBAR(self->statusbar), tx);
     }
     return G_SOURCE_CONTINUE;
+}
+
+/* 根据当前选中的 tab 刷新状态栏的连接信息与连接状态 */
+static void
+refresh_statusbar_for_current_tab(MyTerminalWindow *self)
+{
+    if (!self) return;
+
+    GtkWidget *tab = tab_manager_get_current_page(TAB_MANAGER(self->tab_manager));
+    Statusbar *bar = MY_TERMINAL_STATUSBAR(self->statusbar);
+
+    if (!tab || !TERMINAL_IS_TAB(tab)) {
+        /* 非终端页面（如欢迎页）：恢复默认状态 */
+        statusbar_set_connection_info(bar, "---");
+        statusbar_set_status(bar, STATUSBAR_STATUS_DISCONNECTED);
+        return;
+    }
+
+    const char *conn_id = terminal_tab_get_connection_id(TERMINAL_TAB(tab));
+    gboolean connected = terminal_tab_is_connected(TERMINAL_TAB(tab));
+
+    if (conn_id && *conn_id) {
+        statusbar_set_connection_info(bar, conn_id);
+    } else {
+        statusbar_set_connection_info(bar, "---");
+    }
+
+    statusbar_set_status(bar, connected ? STATUSBAR_STATUS_CONNECTED : STATUSBAR_STATUS_DISCONNECTED);
+}
+
+static void
+on_tab_selected_changed(GObject *view G_GNUC_UNUSED,
+                        GParamSpec *pspec G_GNUC_UNUSED,
+                        gpointer user_data)
+{
+    MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
+    refresh_statusbar_for_current_tab(self);
 }
 
 static void

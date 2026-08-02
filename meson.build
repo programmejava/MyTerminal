@@ -35,6 +35,7 @@ serialport_dep = dependency('libserialport', required: false)
 ssh_dep = dependency('libssh', required: false)
 json_glib_dep = dependency('json-glib-1.0')
 gio_dep = dependency('gio-2.0')
+openssl_dep = dependency('openssl', required: true)
 
 # 可选依赖检查
 if vte_dep.found()

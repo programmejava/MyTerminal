@@ -7,6 +7,7 @@
 #include "../connection/ssh_client.h"
 #include "../config/app_config.h"
 #include "../app/application.h"
+#include "../utils/secret_utils.h"
 #include "../i18n.h"
 #include <json-glib/json-glib.h>
 
@@ -203,16 +204,20 @@ update_saved_password(SSHTerminal *self)
                 json_builder_add_int_value(builder, self->config->auth_type);
                 
                 if (self->config->auth_type == 0 && self->config->password) {
+                     char *enc = secret_encrypt_string(self->config->password);
                      json_builder_set_member_name(builder, "password");
-                     json_builder_add_string_value(builder, self->config->password);
+                     json_builder_add_string_value(builder, enc ? enc : "");
+                     g_free(enc);
                 } else if (self->config->auth_type == 1) {
                      if (self->config->private_key_path) {
                          json_builder_set_member_name(builder, "private_key_path");
                          json_builder_add_string_value(builder, self->config->private_key_path);
                      }
                      if (self->config->passphrase) {
+                         char *enc = secret_encrypt_string(self->config->passphrase);
                          json_builder_set_member_name(builder, "passphrase");
-                         json_builder_add_string_value(builder, self->config->passphrase);
+                         json_builder_add_string_value(builder, enc ? enc : "");
+                         g_free(enc);
                      }
                 }
                 

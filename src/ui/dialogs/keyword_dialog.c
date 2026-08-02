@@ -81,9 +81,11 @@ rebuild_list(KeywordDialogData *data)
         
         /* 颜色块 */
         GtkWidget *color_swatch = gtk_label_new("  ");
+        /* 使用唯一类名限定作用域，避免全局 label 背景被修改 */
+        gtk_widget_add_css_class(color_swatch, "keyword-color-swatch");
         GdkRGBA rgba;
         if (gdk_rgba_parse(&rgba, alert->color)) {
-            char *css = g_strdup_printf("label { background-color: %s; border-radius: 4px; }", alert->color);
+            char *css = g_strdup_printf(".keyword-color-swatch { background-color: %s; border-radius: 4px; }", alert->color);
             GtkCssProvider *provider = gtk_css_provider_new();
             gtk_css_provider_load_from_string(provider, css);
             gtk_style_context_add_provider_for_display(
