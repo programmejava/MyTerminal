@@ -68,6 +68,17 @@ fi
 mkdir -p "$APP_DIR/usr/share/icons/hicolor/scalable/apps"
 cp ../data/com.github.myterminal.svg "$APP_DIR/usr/share/icons/hicolor/scalable/apps/"
 
+# Ensure metainfo is in place for AppStream/AppImageHub
+mkdir -p "$APP_DIR/usr/share/metainfo"
+cp ../data/com.github.myterminal.metainfo.xml "$APP_DIR/usr/share/metainfo/"
+
+# Create an empty GIO modules dir so AppRun's GIO_MODULE_DIR points at a real
+# (empty) directory instead of falling back to scanning host gvfs modules,
+# which triggers "undefined symbol" warnings on some systems.
+mkdir -p "$APP_DIR/usr/lib/gio/modules"
+# Placeholder so the directory survives AppImage packing.
+echo "Intentionally empty: prevents host gvfs module loading" > "$APP_DIR/usr/lib/gio/modules/.keep"
+
 echo "=== Running LinuxDeploy ==="
 ./linuxdeploy-aarch64.AppImage \
     --appdir "$APP_DIR" \

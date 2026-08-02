@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.github.myterminal</id>
+  <name>MyTerminal</name>
+  <summary>Multi-protocol terminal for embedded development and network debugging</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <url type="homepage">https://github.com/programmejava/MyTerminal</url>
+  <url type="bugtracker">https://github.com/programmejava/MyTerminal/issues</url>
+
+  <developer id="github.com.programmejava">
+    <name>programmejava</name>
+  </developer>
+
+  <description>
+    <p>
+      MyTerminal is a modern multi-protocol terminal emulator built with GTK4 and
+      libadwaita. It is designed for embedded developers and network engineers,
+      integrating serial (UART) communication, SSH remote terminals, network
+      debugging over TCP/UDP and unique serial-over-network forwarding/sharing.
+    </p>
+    <p>Key features:</p>
+    <ul>
+      <li>Serial communication with custom baud rates, RTS/CTS and DTR/DSR flow control</li>
+      <li>SSH remote terminals with password/key authentication and port forwarding</li>
+      <li>Serial-over-network forwarding with one-to-many broadcast and hub mode</li>
+      <li>Multi-tab interface with split views and multi-terminal synchronized execution</li>
+      <li>SFTP file browser, live data plotter (oscilloscope) and keyword alerts</li>
+      <li>Internationalization: Simplified Chinese, Traditional Chinese and Japanese</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">com.github.myterminal.desktop</launchable>
+
+  <provides>
+    <binary>myterminal</binary>
+  </provides>
+
+  <categories>
+    <category>System</category>
+    <category>TerminalEmulator</category>
+  </categories>
+
+  <keywords>
+    <keyword>serial</keyword>
+    <keyword>ssh</keyword>
+    <keyword>terminal</keyword>
+    <keyword>uart</keyword>
+    <keyword>sftp</keyword>
+  </keywords>
+
+  <releases>
+    <release version="0.1.0" date="2026-08-02">
+      <description>
+        <p>Initial AppStream metadata for MyTerminal.</p>
+      </description>
+    </release>
+  </releases>
+
+  <content_rating type="oars-1.1"/>
+</component>

@@ -1,9 +1,23 @@
 # MyTerminal 项目开发文档
 
 ## 1. 项目概述
-**MyTerminal** 是一个基于 **GTK4 + Libadwaita** 的现代化多功能终端模拟器，专为嵌入式开发人员和网络工程师设计。它集成了串口通信 (Serial)、SSH 远程连接、网络调试 (TCP/UDP) 以及独特的串口转发/共享功能。
+**MyTerminal** 是一个基于 **GTK4 + Libadwaita** 的现代化多功能终端模拟器，专为嵌入式开发人员和网络工程师设计。它集成了串口通信 (Serial)、SSH 远程连接、网络调试 (TCP/UDP)、串口转发/共享、SFTP 文件管理以及数据可视化（示波器）等能力。
 
-本项目旨在提供极致的用户体验（现代化 UI、流畅的动画）和强大的技术底层（高波特率支持、多路并发转发）。
+本项目旨在提供极致的用户体验（现代化 UI、低分辨率自适应）和强大的技术底层（高波特率支持、多路并发转发、SSH 隧道、多终端同步执行）。
+
+### 1.1 核心能力一览
+| 能力 | 说明 | 关键文件 |
+|---|---|---|
+| 串口通信 | libserialport，自定义波特率、RTS/CTS、DTR/DSR 流控 | `connection/serial_port.c` |
+| SSH 终端 | libssh，密码/密钥认证、PTY、SSH 隧道 | `connection/ssh_client.c`, `connection/ssh_tunnel.c` |
+| 网络串口转发 | 串口经 TCP/UDP 转发，一对多广播、客户端互通 (Hub) | `connection/net_server.c` |
+| SFTP 文件管理 | SSH 会话基础上的远程文件浏览/上传/下载 | `sftp/sftp_client.c`, `ui/sftp_panel.c` |
+| 多标签页 | 每个连接封装为 `TerminalTab`，支持分屏 | `ui/tab_manager.c`, `ui/split_container.c` |
+| 多终端同步执行 | 一条命令同时发送到多个选中终端 | `ui/multi_exec_bar.c` |
+| 数据示波器 | CSV 数据实时绘图 | `ui/widgets/serial_plotter.c` |
+| 会话侧边栏 | 保存并快速重连常用会话 | `ui/session_sidebar.c` |
+| 关键词告警 | 数据匹配关键词触发通知/声音/日志 | `ui/dialogs/keyword_dialog.c` |
+| 国际化 | zh_CN / zh_TW / ja | `src/i18n.c`, `po/` |
 
 ---
 
@@ -18,7 +32,13 @@
 *   **对话框系统 (`src/ui/dialogs/`)**：
     *   **设计重构**：为了更好的窗口管理和键盘支持，所有对话框（新建连接、设置等）均从 `AdwDialog` (Sheet 模式) 重构为独立的 `GtkWindow`。
     *   **交互优化**：实现了 **Enter** (确认) 和 **Esc** (关闭) 的全局快捷键支持。
-    *   包含模块：`serial_dialog` (串口配置), `ssh_dialog` (SSH连接), `netserial_dialog` (网络串口), `forward_dialog` (转发设置), `settings_dialog` (外观设置)。
+    *   包含模块：`serial_dialog` (串口配置), `ssh_dialog` (SSH连接), `netserial_dialog` (网络串口), `forward_dialog` (转发设置), `settings_dialog` (外观设置), `keyword_dialog` (关键词告警), `alert_log_dialog` (警报日志), `tunnel_dialog` (SSH 隧道)。
+*   **辅助面板**：
+    *   `session_sidebar`：会话侧边栏，双击快速重连保存的会话。
+    *   `sftp_panel`：SFTP 文件浏览器，支持上传/下载/远程管理。
+    *   `multi_exec_bar`：多终端同步执行栏，向多个选中终端发送同一命令。
+    *   `quick_command_bar`：快速命令栏，一键发送常用命令。
+    *   `split_container`：终端分屏容器。
 
 ### 2.2 终端核心层 (Terminal Core)
 位于 `src/terminal/`，是对 VTE (Virtual Terminal Emulator) 的封装和扩展。
@@ -41,6 +61,14 @@
 位于 `src/config/`，管理用户偏好和连接模板。
 *   使用 JSON 格式存储配置 (`app_config.c`)。
 *   支持保存串口参数模板（波特率、数据位等）和终端外观（配色、字体）方案。
+*   支持会话持久化 (`session_manager.c`)：保存已配置的串口/SSH/网络会话，供侧边栏快速重连。
+*   支持关键词告警、日志保存路径、UI 语言等偏好设置。
+
+### 2.5 国际化层 (i18n)
+位于 `src/i18n.c` 与 `po/`。
+*   基于 gettext，支持 **简体中文 (zh_CN)**、**繁体中文 (zh_TW)**、**日语 (ja)**。
+*   根据系统 locale 自动选择语言，UI 语言偏好可在配置中覆盖。
+*   AppImage 运行时通过 `MYTERMINAL_LOCALEDIR` 环境变量定位翻译目录。
 
 ---
 
@@ -71,6 +99,15 @@
     *   检测 `GDK_KEY_Escape` -> 触发取消/关闭操作。
 *   **独立窗口化**：抛弃了移动端风格的 Sheet 对话框，改为桌面端标准的 `GtkWindow`，支持拖拽、通过任务栏管理，更符合开发者习惯。
 
+### 3.5 低分辨率自适应布局
+*   **问题**：在树莓派等 640x480 屏幕（如 PiOS 默认）下，底部状态栏曾被内容区挤到可视区域之外。
+*   **方案**：
+    *   状态栏移到主布局底部，不再参与内容区高度竞争。
+    *   会话侧边栏/内容区允许收缩；会话列表关闭自然高度传播。
+    *   欢迎页改为可收缩容器，避免把最小高度顶死。
+    *   检测屏幕分辨率，低于 800x600 时启用**紧凑模式**：压缩标题栏、Tab 栏、工具栏与发送栏高度，并隐藏顶部快捷工具栏。
+*   **调试**：内置布局高度诊断日志（发布版移除），可在运行时打印各区域实际分配高度，便于定位高度被谁占用。
+
 ---
 
 ## 4. 编译与打包
@@ -97,8 +134,21 @@ meson compile -C build
     ```bash
     export GTK_THEME=Adwaita
     export XDG_DATA_DIRS="${APPDIR}/usr/share:${XDG_DATA_DIRS}"
+    export GSETTINGS_SCHEMA_DIR="${APPDIR}/usr/share/glib-2.0/schemas"
+    export MYTERMINAL_LOCALEDIR="${APPDIR}/usr/share/locale"
     ```
     这确保了无论用户的主题如何，AppImage 内部始终使用标准的 Adwaita 主题渲染，保证了一致的视觉体验。
+
+*   **启动噪音抑制**：为避免加载宿主机的 gvfs GIO 模块和 accessibility bus 探测产生的告警，`AppRun` 额外设置：
+    ```bash
+    export GTK_A11Y=none
+    export NO_AT_BRIDGE=1
+    export GIO_USE_VFS=local
+    unset GIO_EXTRA_MODULES
+    export GIO_MODULE_DIR="${APPDIR}/usr/lib/gio/modules"
+    ```
+
+*   **AppStream metadata**：应用提供 `com.github.myterminal.metainfo.xml`，随包安装到 `usr/share/metainfo/`，满足 AppStream 规范，便于提交到 AppImageHub 等软件中心。
 
 ---
 
@@ -110,13 +160,37 @@ MyTerminal/
 │   ├── app/                # 应用程序入口与主窗口
 │   ├── connection/         # 串口、网络、SSH 底层实现
 │   ├── terminal/           # 终端 Widget 封装 (TerminalTab 等)
-│   ├── ui/                 # 通用 UI 组件 (TabManager, Menubar)
-│   │   └── dialogs/        # 各类功能对话框 (核心业务逻辑所在)
-│   ├── config/             # 配置存取
-│   └── utils/              # 工具函数
+│   ├── ui/                 # 通用 UI 组件 (TabManager, Menubar, 状态栏, 侧边栏等)
+│   │   ├── dialogs/        # 各类功能对话框 (核心业务逻辑所在)
+│   │   └── widgets/        # 自定义控件 (如 serial_plotter)
+│   ├── config/             # 配置存取、会话管理
+│   ├── sftp/               # SFTP 客户端
+│   └── utils/              # HEX、日志、文件传输工具
+├── po/                     # gettext 翻译 (zh_CN / zh_TW / ja)
+├── data/                   # desktop 文件、图标、AppStream metadata
 ├── packaging/              # 打包脚本与资源
 │   ├── package.sh          # 一键打包脚本
 │   └── AppRun              # 自定义启动器
 ├── meson.build             # 构建定义
 └── PROJECT_DOCUMENTATION.md # 本文档
 ```
+
+## 6. 构建与运行
+
+```bash
+# 配置并编译
+meson setup build
+meson compile -C build
+
+# 运行
+./build/src/myterminal
+
+# 打包 AppImage (aarch64)
+cd packaging && ./package.sh
+```
+
+## 7. 路线图 / 待办
+- [ ] 为所有新增功能（SFTP、示波器、多终端执行、分屏、i18n 等）补充界面文案翻译。
+- [ ] 完善 SSH 隧道/SFTP 的错误处理与重连策略。
+- [ ] 补充单元测试与 CI 构建。
+- [ ] 提交 AppImage 到 AppImageHub。
