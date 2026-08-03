@@ -1369,15 +1369,29 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
         return;
     }
 
-    /* 收集所有 tab 的终端内容（只收集终端，排除欢迎页等非终端） */
+    /* 收集所有 tab 的终端内容（递归展开平铺容器，排除欢迎页等非终端） */
     GPtrArray *all = tab_manager_get_all_contents(tm);
     GPtrArray *contents = NULL;
     if (all) {
         contents = g_ptr_array_new();
         for (guint i = 0; i < all->len; i++) {
-            GtkWidget *term = g_ptr_array_index(all, i);
-            if (term && TERMINAL_IS_TAB(term)) {
-                g_ptr_array_add(contents, term);
+            GtkWidget *page_child = g_ptr_array_index(all, i);
+            if (!page_child) continue;
+
+            if (MY_IS_TILE_CONTAINER(page_child)) {
+                /* 展开平铺容器内的终端 */
+                GPtrArray *tile_terms = tile_container_get_terminals(MY_TILE_CONTAINER(page_child));
+                if (tile_terms) {
+                    for (guint j = 0; j < tile_terms->len; j++) {
+                        GtkWidget *term = g_ptr_array_index(tile_terms, j);
+                        if (term && TERMINAL_IS_TAB(term)) {
+                            g_ptr_array_add(contents, term);
+                        }
+                    }
+                    g_ptr_array_free(tile_terms, TRUE);
+                }
+            } else if (TERMINAL_IS_TAB(page_child)) {
+                g_ptr_array_add(contents, page_child);
             }
         }
         g_ptr_array_free(all, TRUE);
@@ -1387,12 +1401,24 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
         return;
     }
 
-    /* 先把所有终端从旧页取出并临时持有引用，防止关闭页时被销毁 */
+    /* 先把所有终端临时持有引用，防止移除过程中被销毁 */
+    for (guint i = 0; i < contents->len; i++) {
+        GtkWidget *term = g_ptr_array_index(contents, i);
+        if (term) g_object_ref(term);
+    }
+
+    /* 把所有终端从旧页/旧网格取出（移除页引用/网格+数组引用） */
     for (guint i = 0; i < contents->len; i++) {
         GtkWidget *term = g_ptr_array_index(contents, i);
         if (!term) continue;
-        g_object_ref(term);
-        gtk_widget_unparent(term);
+        /* 若在平铺容器内，用 remove_terminal 移除（释放数组+grid 引用）；
+         * 若在 tab 页内，直接 unparent（释放页引用） */
+        GtkWidget *parent = gtk_widget_get_parent(term);
+        if (parent && MY_IS_TILE_CONTAINER(parent)) {
+            tile_container_remove_terminal(MY_TILE_CONTAINER(parent), term);
+        } else if (parent) {
+            gtk_widget_unparent(term);
+        }
     }
 
     /* 新建并挂载平铺容器（先挂载，保证后续 attach 时网格已显示） */
