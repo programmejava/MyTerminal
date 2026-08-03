@@ -91,7 +91,6 @@ static int get_monitor_height_for_window(GtkWindow *window);
 static gboolean on_stats_timer(gpointer user_data);
 static void on_tab_selected_changed(GObject *view, GParamSpec *pspec, gpointer user_data);
 static void refresh_statusbar_for_current_tab(MyTerminalWindow *self);
-static void do_split_current(MyTerminalWindow *self, int rows, int cols);
 static void do_tile_terminals(MyTerminalWindow *self, int rows, int cols);
 static void do_untile(MyTerminalWindow *self);
 static TileContainer *get_current_tile_container(MyTerminalWindow *self);
@@ -591,7 +590,8 @@ send_file_activated(GSimpleAction *action G_GNUC_UNUSED,
     g_object_unref(chooser);
 }
 
-/* 动作回调 - 水平分屏（分隔线水平 → 上下两个窗格） */
+/* 动作回调 - 水平平铺（上下排列，2 行）
+ * 收集所有 tab 的终端合并进网格，这样多个子窗口都会参与平铺 */
 static void
 split_horizontal_activated(GSimpleAction *action G_GNUC_UNUSED,
                            GVariant *parameter G_GNUC_UNUSED,
@@ -599,10 +599,10 @@ split_horizontal_activated(GSimpleAction *action G_GNUC_UNUSED,
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
     /* 2 行平铺（上下） */
-    do_split_current(self, 2, 1);
+    do_tile_terminals(self, 2, 1);
 }
 
-/* 动作回调 - 垂直分屏（分隔线垂直 → 左右两个窗格） */
+/* 动作回调 - 垂直平铺（左右排列，2 列） */
 static void
 split_vertical_activated(GSimpleAction *action G_GNUC_UNUSED,
                          GVariant *parameter G_GNUC_UNUSED,
@@ -610,7 +610,7 @@ split_vertical_activated(GSimpleAction *action G_GNUC_UNUSED,
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
     /* 2 列平铺（左右） */
-    do_split_current(self, 1, 2);
+    do_tile_terminals(self, 1, 2);
 }
 
 /* 动作回调 - 取消分屏 */
@@ -1280,49 +1280,6 @@ tile_fill_destroy(TileFillData *fd)
     g_free(fd);
 }
 
-/* 分屏（Split）：只对当前 tab 操作。
- * - 若当前已是平铺容器：调整预设行列（扩展对应方向的分割）
- * - 否则：把当前终端包装进 R×C 网格（空余格子等待新连接填充）
- * 与网格平铺（Grid）不同，Split 不收集其他 tab。 */
-static void
-do_split_current(MyTerminalWindow *self, int rows, int cols)
-{
-    if (!self || !self->tab_manager) return;
-
-    TabManager *tm = TAB_MANAGER(self->tab_manager);
-    GtkWidget *cur = tab_manager_get_current_page(tm);
-    if (!cur) return;
-
-    /* 如果当前已经是平铺容器，仅调整预设 */
-    if (MY_IS_TILE_CONTAINER(cur)) {
-        tile_container_set_preset(MY_TILE_CONTAINER(cur), rows, cols);
-        return;
-    }
-
-    /* 非终端内容（如欢迎页）不参与分屏 */
-    if (!TERMINAL_IS_TAB(cur)) return;
-
-    GtkWidget *tile = tile_container_new();
-    tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
-    /* 先把当前终端从页取出并临时持有引用，再替换当前页为空 tile，
-     * 确保关闭旧页时终端不被销毁，且其他 tab 保留 */
-    g_object_ref(cur);
-    gtk_widget_unparent(cur);
-    tab_manager_replace_current_page(tm, tile, _("Tiled"));
-    gtk_widget_set_visible(tile, TRUE);
-    /* 格子聚焦变化时刷新全局控制栏 */
-    g_signal_connect(tile, TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED,
-                     G_CALLBACK(on_tile_focused_changed), self);
-    tile_container_add_terminal(MY_TILE_CONTAINER(tile), cur);
-    g_object_unref(cur);
-    /* 平铺模式：显示标题栏 */
-    terminal_tab_set_tiled_mode(TERMINAL_TAB(cur), TRUE);
-    terminal_tab_update_title(TERMINAL_TAB(cur));
-    terminal_tab_set_title_close_callback(TERMINAL_TAB(cur),
-                                          on_tile_terminal_close, self);
-    update_global_controls(self);
-}
-
 /* 网格平铺：把当前所有 tab 的终端内容搬进当前 tab 的平铺容器，并关闭其他 tab */
 static void
 do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
@@ -1460,10 +1417,10 @@ on_tile_terminal_close(TerminalTab *term, gpointer user_data)
     tile_container_remove_terminal(tile, widget);
     g_object_unref(widget);  /* remove_terminal 已释放数组引用，这里释放保护引用 */
 
-    /* 若网格已空，切换回欢迎页 */
+    /* 若网格已空，切换回欢迎页（只替换当前页，保留其他 tab） */
     if (tile_container_get_terminal_count(tile) == 0) {
         GtkWidget *welcome = welcome_page_new();
-        tab_manager_replace_current_content(TAB_MANAGER(self->tab_manager), welcome);
+        tab_manager_replace_current_page(TAB_MANAGER(self->tab_manager), welcome, _("Welcome"));
     }
 
     update_global_controls(self);
@@ -1495,10 +1452,13 @@ do_untile(MyTerminalWindow *self)
     /* clear：从 grid 移除并清空数组（释放数组/grid 引用，保护引用使终端存活） */
     tile_container_clear(tile);
 
-    /* 第一个终端保留在当前 tab */
+    /* 第一个终端保留在当前 tab（只替换当前页，保留其他 tab） */
     GtkWidget *first = g_ptr_array_index(terms, 0);
     terminal_tab_set_tiled_mode(TERMINAL_TAB(first), FALSE);
-    tab_manager_replace_current_content(tm, first);
+    const char *fconn = terminal_tab_get_connection_id(TERMINAL_TAB(first));
+    char *ftitle = fconn && *fconn ? g_strdup(fconn) : g_strdup(_("Terminal"));
+    tab_manager_replace_current_page(tm, first, ftitle);
+    g_free(ftitle);
 
     /* 其余终端各开一个新 tab */
     for (guint i = 1; i < terms->len; i++) {
