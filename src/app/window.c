@@ -498,7 +498,8 @@ serial_templates_activated(GSimpleAction *action G_GNUC_UNUSED,
                            gpointer user_data)
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
-    show_serial_dialog(GTK_WINDOW(self));
+    /* 串口参数模板：只设置默认参数，不连接串口 */
+    show_serial_template_dialog(GTK_WINDOW(self));
 }
 
 

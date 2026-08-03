@@ -60,7 +60,8 @@ sanitize_serial_template(SerialTemplate *tmpl)
     if (!tmpl) return;
 
     if (tmpl->baud_rate <= 0) tmpl->baud_rate = 115200;
-    tmpl->data_bits = CLAMP(tmpl->data_bits, 5, 8);
+    /* 数据位默认 8（8N1），避免初次运行时出现乱码 */
+    if (tmpl->data_bits < 5 || tmpl->data_bits > 8) tmpl->data_bits = 8;
     tmpl->parity = CLAMP(tmpl->parity, 0, 4);
     tmpl->stop_bits = (tmpl->stop_bits == 2) ? 2 : 1;
     tmpl->flow_control = CLAMP(tmpl->flow_control, 0, 2);
@@ -105,6 +106,15 @@ app_config_new(void)
     config->config_path = get_config_path();
     config->ui_language = g_strdup("system");
     
+    /* 串口默认参数模板：115200 8N1（初次运行、未手动配置时使用） */
+    config->serial_template.baud_rate = 115200;
+    config->serial_template.data_bits = 8;
+    config->serial_template.parity = 0;         /* None */
+    config->serial_template.stop_bits = 1;
+    config->serial_template.flow_control = 0;   /* None */
+    config->serial_template.encoding = g_strdup("UTF-8");
+    config->serial_template.enable_dtr = TRUE;
+    config->serial_template.enable_rts = TRUE;
     config->serial_template.read_buffer = 4096;
     config->serial_template.write_buffer = 4096;
     config->serial_template.read_timeout = 500;

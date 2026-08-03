@@ -199,6 +199,60 @@ on_ok_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
     gtk_window_destroy(data->window);
 }
 
+/* 从对话框控件读取参数到 SerialTemplate */
+static void
+read_template_from_dialog(SerialDialogData *data, SerialTemplate *tmpl)
+{
+    memset(tmpl, 0, sizeof(*tmpl));
+
+    char *baud_str = gtk_combo_box_text_get_active_text(GTK_COMBO_BOX_TEXT(data->baud_combo));
+    tmpl->baud_rate = baud_str ? atoi(baud_str) : 115200;
+    g_free(baud_str);
+
+    tmpl->data_bits = 5 + gtk_drop_down_get_selected(GTK_DROP_DOWN(data->databits_combo));
+    tmpl->parity = gtk_drop_down_get_selected(GTK_DROP_DOWN(data->parity_combo));
+    tmpl->stop_bits = 1 + gtk_drop_down_get_selected(GTK_DROP_DOWN(data->stopbits_combo));
+    tmpl->flow_control = gtk_drop_down_get_selected(GTK_DROP_DOWN(data->flow_combo));
+
+    GtkStringObject *enc_obj = GTK_STRING_OBJECT(
+        g_list_model_get_item(gtk_drop_down_get_model(GTK_DROP_DOWN(data->encoding_combo)),
+                              gtk_drop_down_get_selected(GTK_DROP_DOWN(data->encoding_combo))));
+    if (enc_obj) {
+        tmpl->encoding = g_strdup(gtk_string_object_get_string(enc_obj));
+        g_object_unref(enc_obj);
+    }
+
+    tmpl->enable_dtr = gtk_check_button_get_active(GTK_CHECK_BUTTON(data->dtr_check));
+    tmpl->enable_rts = gtk_check_button_get_active(GTK_CHECK_BUTTON(data->rts_check));
+
+    tmpl->read_buffer = atoi(gtk_editable_get_text(GTK_EDITABLE(data->read_buffer_entry)));
+    tmpl->write_buffer = atoi(gtk_editable_get_text(GTK_EDITABLE(data->write_buffer_entry)));
+    tmpl->read_timeout = atoi(gtk_editable_get_text(GTK_EDITABLE(data->read_timeout_entry)));
+    tmpl->write_timeout = atoi(gtk_editable_get_text(GTK_EDITABLE(data->write_timeout_entry)));
+}
+
+/* 模板对话框"保存"回调：只保存默认参数到配置，不连接串口 */
+static void
+on_template_save_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
+{
+    SerialDialogData *data = (SerialDialogData *)user_data;
+
+    GtkApplication *app = gtk_window_get_application(data->parent);
+    if (app && MY_TERMINAL_IS_APP(app)) {
+        AppConfig *app_cfg = my_terminal_app_get_config(MY_TERMINAL_APP(app));
+        if (app_cfg) {
+            SerialTemplate tmpl;
+            read_template_from_dialog(data, &tmpl);
+            app_config_set_serial_template(app_cfg, &tmpl);
+            app_config_save(app_cfg);
+            g_free(tmpl.encoding);
+        }
+    }
+
+    /* 关闭对话框 */
+    gtk_window_destroy(data->window);
+}
+
 /* 取消按钮回调 */
 static void
 on_cancel_clicked(GtkButton *button G_GNUC_UNUSED, gpointer user_data)
@@ -564,6 +618,106 @@ show_serial_dialog(GtkWindow *parent)
     gtk_widget_add_controller(GTK_WIDGET(data->window), controller);
     
     /* 显示窗口 - transient_for已设置，窗口管理器会处理居中 */
+    g_signal_connect(data->window, "realize", G_CALLBACK(on_dialog_realize), parent);
+    gtk_window_present(data->window);
+}
+
+/* 串口参数模板对话框：只设置默认串口参数并保存到配置，不连接串口 */
+void
+show_serial_template_dialog(GtkWindow *parent)
+{
+    SerialDialogData *data = g_new0(SerialDialogData, 1);
+    data->parent = parent;
+    data->advanced_visible = FALSE;
+
+    /* 创建标准窗口 */
+    data->window = GTK_WINDOW(gtk_window_new());
+    gtk_window_set_title(data->window, _("Serial Parameter Template"));
+    gtk_window_set_transient_for(data->window, parent);
+    gtk_window_set_modal(data->window, FALSE);
+    gtk_window_set_resizable(data->window, TRUE);
+    dialog_utils_set_adaptive_default_size(data->window, parent, 520, 420);
+
+    /* 主容器: 可滚动内容 + 固定底栏 */
+    GtkWidget *outer_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),
+                                   GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_box_append(GTK_BOX(outer_box), scroll);
+
+    GtkWidget *main_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_margin_start(main_box, 16);
+    gtk_widget_set_margin_end(main_box, 16);
+    gtk_widget_set_margin_top(main_box, 16);
+    gtk_widget_set_margin_bottom(main_box, 16);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), main_box);
+
+    /* 提示信息：该参数将作为新串口的默认连接参数 */
+    GtkWidget *hint = gtk_label_new(_("These parameters are used as the default for new serial connections."));
+    gtk_widget_set_halign(hint, GTK_ALIGN_START);
+    gtk_widget_add_css_class(hint, "dim-label");
+    gtk_label_set_wrap(GTK_LABEL(hint), TRUE);
+    gtk_box_append(GTK_BOX(main_box), hint);
+
+    /* 基本设置 */
+    GtkWidget *basic = create_basic_settings(data);
+    gtk_box_append(GTK_BOX(main_box), basic);
+
+    /* 高级设置切换按钮 */
+    GtkWidget *toggle_btn = gtk_button_new_with_label(_("Show Advanced Settings"));
+    gtk_widget_set_halign(toggle_btn, GTK_ALIGN_START);
+    g_signal_connect(toggle_btn, "clicked", G_CALLBACK(on_advanced_toggle), data);
+    gtk_box_append(GTK_BOX(main_box), toggle_btn);
+
+    /* 高级设置区域 */
+    data->advanced_revealer = gtk_revealer_new();
+    gtk_revealer_set_transition_type(GTK_REVEALER(data->advanced_revealer), GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
+    gtk_revealer_set_reveal_child(GTK_REVEALER(data->advanced_revealer), FALSE);
+
+    GtkWidget *advanced = create_advanced_settings(data);
+    gtk_revealer_set_child(GTK_REVEALER(data->advanced_revealer), advanced);
+    gtk_box_append(GTK_BOX(main_box), data->advanced_revealer);
+
+    /* 按钮区域 */
+    GtkWidget *button_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_halign(button_box, GTK_ALIGN_END);
+    gtk_widget_set_margin_top(button_box, 12);
+    gtk_widget_set_margin_start(button_box, 16);
+    gtk_widget_set_margin_end(button_box, 16);
+    gtk_widget_set_margin_bottom(button_box, 16);
+
+    GtkWidget *cancel_btn = gtk_button_new_with_label(_("Cancel"));
+    g_signal_connect(cancel_btn, "clicked", G_CALLBACK(on_cancel_clicked), data);
+    gtk_box_append(GTK_BOX(button_box), cancel_btn);
+
+    GtkWidget *save_btn = gtk_button_new_with_label(_("Save"));
+    gtk_widget_add_css_class(save_btn, "suggested-action");
+    g_signal_connect(save_btn, "clicked", G_CALLBACK(on_template_save_clicked), data);
+    gtk_box_append(GTK_BOX(button_box), save_btn);
+
+    gtk_box_append(GTK_BOX(outer_box), button_box);
+
+    /* 设置内容 */
+    gtk_window_set_child(data->window, outer_box);
+
+    /* 从模板加载默认参数 */
+    apply_template_to_dialog(data, parent);
+
+    /* 连接关闭信号 */
+    g_signal_connect(data->window, "destroy", G_CALLBACK(on_window_destroy), data);
+
+    /* 设置默认按钮 (响应回车键) */
+    gtk_window_set_default_widget(data->window, save_btn);
+
+    /* 添加按键监听 (响应ESC键) */
+    GtkEventController *controller = gtk_event_controller_key_new();
+    g_signal_connect(controller, "key-pressed", G_CALLBACK(on_key_pressed), data);
+    gtk_widget_add_controller(GTK_WIDGET(data->window), controller);
+
+    /* 显示窗口 */
     g_signal_connect(data->window, "realize", G_CALLBACK(on_dialog_realize), parent);
     gtk_window_present(data->window);
 }

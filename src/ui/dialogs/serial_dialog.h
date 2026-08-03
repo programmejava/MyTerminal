@@ -28,6 +28,8 @@ typedef struct {
 } SerialConfig;
 
 void show_serial_dialog(GtkWindow *parent);
+/* 串口参数模板对话框：只设置默认参数，不连接串口 */
+void show_serial_template_dialog(GtkWindow *parent);
 SerialConfig *serial_config_new(void);
 SerialConfig *serial_config_copy(const SerialConfig *src);
 void serial_config_free(SerialConfig *config);
