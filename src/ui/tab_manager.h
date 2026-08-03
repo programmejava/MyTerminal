@@ -25,6 +25,9 @@ int tab_manager_get_tab_count(TabManager *self);
 AdwTabView *tab_manager_get_view(TabManager *self);
 GtkWidget *tab_manager_get_current_page(TabManager *self);
 
+/* 显示/隐藏 Tab 栏（平铺时只有一个 tab，可隐藏节省空间） */
+void tab_manager_set_tab_bar_visible(TabManager *self, gboolean visible);
+
 /* 网格平铺支持 */
 GPtrArray *tab_manager_get_all_contents(TabManager *self);
 void tab_manager_replace_current_content(TabManager *self, GtkWidget *content);

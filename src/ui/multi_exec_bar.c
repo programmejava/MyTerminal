@@ -5,6 +5,7 @@
 
 #include "multi_exec_bar.h"
 #include "../terminal/terminal_tab.h"
+#include "tile_container.h"
 #include <adwaita.h>
 #include "../i18n.h"
 
@@ -203,6 +204,26 @@ rebuild_tab_list(MultiExecBar *self)
         AdwTabPage *page = adw_tab_view_get_nth_page(view, i);
         const char *title = adw_tab_page_get_title(page);
         GtkWidget *content = adw_tab_page_get_child(page);
+        
+        if (MY_IS_TILE_CONTAINER(content)) {
+            /* 平铺容器：展开其中的每个终端，各建一个复选框 */
+            GPtrArray *terms = tile_container_get_terminals(MY_TILE_CONTAINER(content));
+            if (terms) {
+                for (guint j = 0; j < terms->len; j++) {
+                    GtkWidget *term = g_ptr_array_index(terms, j);
+                    if (!term || !TERMINAL_IS_TAB(term)) continue;
+                    const char *conn_id = terminal_tab_get_connection_id(TERMINAL_TAB(term));
+                    const char *label = conn_id && *conn_id ? conn_id : title;
+                    GtkWidget *check = gtk_check_button_new_with_label(label);
+                    gtk_check_button_set_active(GTK_CHECK_BUTTON(check), TRUE); /* 默认选中 */
+                    g_object_set_data(G_OBJECT(check), "tab-content", term);
+                    gtk_box_append(GTK_BOX(self->tab_list_box), check);
+                    g_ptr_array_add(self->tab_checks, check);
+                }
+                g_ptr_array_free(terms, TRUE);
+            }
+            continue;
+        }
         
         /* 创建复选框 */
         GtkWidget *check = gtk_check_button_new_with_label(title);

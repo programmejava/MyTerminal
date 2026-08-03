@@ -23,6 +23,30 @@ G_DEFINE_TYPE(TileContainer, tile_container, GTK_TYPE_BOX)
 
 static void tile_container_relayout(TileContainer *self);
 
+/* 根据当前终端数自适应行列，保证所有终端都能排进网格且保持平铺方向：
+ * - 单列（cols==1，水平平铺）：只扩展行
+ * - 单行（rows==1，垂直平铺）：只扩展列
+ * - 网格：先扩列后扩行（上限 4x4） */
+static void
+tile_container_adapt_to_count(TileContainer *self)
+{
+    guint n = self->terminals->len;
+    if (self->cols == 1) {
+        /* 水平平铺：单列，行数自适应 */
+        while ((guint)(self->rows * self->cols) < n) self->rows++;
+    } else if (self->rows == 1) {
+        /* 垂直平铺：单行，列数自适应 */
+        while ((guint)(self->rows * self->cols) < n) self->cols++;
+    } else {
+        /* 网格：保持预设，超出时扩展 */
+        while ((guint)(self->rows * self->cols) < n) {
+            if (self->cols < 4) self->cols++;
+            else if (self->rows < 4) self->rows++;
+            else break;
+        }
+    }
+}
+
 /* 点击终端时设置为聚焦 */
 static gboolean
 on_terminal_pressed(GtkGestureClick *gesture,
@@ -168,6 +192,8 @@ tile_container_set_preset(TileContainer *self, int rows, int cols)
 
     self->rows = rows;
     self->cols = cols;
+    /* 按当前终端数自适应，保持平铺方向 */
+    tile_container_adapt_to_count(self);
     tile_container_relayout(self);
 }
 
@@ -177,14 +203,21 @@ tile_container_add_terminal(TileContainer *self, GtkWidget *terminal)
     g_return_val_if_fail(MY_IS_TILE_CONTAINER(self), FALSE);
     g_return_val_if_fail(GTK_IS_WIDGET(terminal), FALSE);
 
-    /* 若已满，自动扩展一列（行列数+1 列），即 cols+1 */
+    /* 若已满，按平铺方向自动扩展：
+     * - 单列（cols==1，水平平铺）：扩展行
+     * - 单行（rows==1，垂直平铺）：扩展列
+     * - 网格：先扩列后扩行（上限 4x4） */
     if (self->terminals->len >= (guint)(self->rows * self->cols)) {
-        if (self->cols < 4) {
+        if (self->cols == 1 && self->rows < 16) {
+            self->rows += 1;
+        } else if (self->rows == 1 && self->cols < 16) {
+            self->cols += 1;
+        } else if (self->cols < 4) {
             self->cols += 1;
         } else if (self->rows < 4) {
             self->rows += 1;
         } else {
-            g_warning("Tile container reached max grid (4x4)");
+            g_warning("Tile container reached max grid");
             return FALSE;
         }
     }

@@ -923,20 +923,6 @@ my_terminal_window_init(MyTerminalWindow *self)
     g_signal_connect(self->sidebar_toggle, "toggled", G_CALLBACK(on_sidebar_toggle_clicked), self);
     adw_header_bar_pack_start(ADW_HEADER_BAR(self->header_bar), self->sidebar_toggle);
     
-    /* 网格平铺按钮 (工具栏入口) */
-    GMenu *tile_menu = g_menu_new();
-    g_menu_append(tile_menu, _("2×2 Grid"), "win.tile-2x2");
-    g_menu_append(tile_menu, _("2×3 Grid"), "win.tile-2x3");
-    g_menu_append(tile_menu, _("3×2 Grid"), "win.tile-3x2");
-    g_menu_append(tile_menu, _("3×3 Grid"), "win.tile-3x3");
-    
-    GtkWidget *tile_button = gtk_menu_button_new();
-    gtk_widget_set_tooltip_text(tile_button, _("Tile terminals in a grid"));
-    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(tile_button), "view-grid-symbolic");
-    gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(tile_button), G_MENU_MODEL(tile_menu));
-    adw_header_bar_pack_start(ADW_HEADER_BAR(self->header_bar), tile_button);
-    g_object_unref(tile_menu);
-    
     gtk_box_append(GTK_BOX(self->main_box), self->header_bar);
     
     /* 菜单栏 */
@@ -1310,6 +1296,8 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
         /* 先挂载空 tile，再搬入当前内容，确保终端 attach 时网格已显示 */
         tab_manager_replace_current_content(tm, tile);
         gtk_widget_set_visible(tile, TRUE);
+        /* 平铺后只有一个 tab，隐藏 tab 栏节省空间 */
+        tab_manager_set_tab_bar_visible(tm, FALSE);
         /* 格子聚焦变化时刷新全局控制栏 */
         g_signal_connect(tile, TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED,
                          G_CALLBACK(on_tile_focused_changed), self);
@@ -1383,6 +1371,8 @@ do_tile_terminals(MyTerminalWindow *self, int rows, int cols)
     tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
     tab_manager_replace_current_content(tm, tile);
     gtk_widget_set_visible(tile, TRUE);
+    /* 平铺后只有一个 tab，隐藏 tab 栏节省空间 */
+    tab_manager_set_tab_bar_visible(tm, FALSE);
     /* 格子聚焦变化时刷新全局控制栏 */
     g_signal_connect(tile, TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED,
                      G_CALLBACK(on_tile_focused_changed), self);
@@ -1421,6 +1411,8 @@ on_tile_terminal_close(TerminalTab *term, gpointer user_data)
     if (tile_container_get_terminal_count(tile) == 0) {
         GtkWidget *welcome = welcome_page_new();
         tab_manager_replace_current_page(TAB_MANAGER(self->tab_manager), welcome, _("Welcome"));
+        /* 不再平铺，恢复 tab 栏 */
+        tab_manager_set_tab_bar_visible(TAB_MANAGER(self->tab_manager), TRUE);
     }
 
     update_global_controls(self);
@@ -1482,6 +1474,8 @@ do_untile(MyTerminalWindow *self)
 
     g_ptr_array_free(terms, TRUE);
 
+    /* 取消平铺后恢复 tab 栏 */
+    tab_manager_set_tab_bar_visible(tm, TRUE);
     /* 取消平铺后刷新全局控制栏 */
     update_global_controls(self);
 }

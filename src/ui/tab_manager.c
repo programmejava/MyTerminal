@@ -269,6 +269,16 @@ tab_manager_get_view(TabManager *self)
     return self->tab_view;
 }
 
+/* 显示/隐藏 Tab 栏 */
+void
+tab_manager_set_tab_bar_visible(TabManager *self, gboolean visible)
+{
+    g_return_if_fail(TAB_IS_MANAGER(self));
+    if (self->tab_bar) {
+        gtk_widget_set_visible(GTK_WIDGET(self->tab_bar), visible);
+    }
+}
+
 GtkWidget *
 tab_manager_get_current_page(TabManager *self)
 {

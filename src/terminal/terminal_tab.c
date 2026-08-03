@@ -1555,7 +1555,8 @@ terminal_tab_get_quick_bar(TerminalTab *self)
     return priv->quick_bar;
 }
 
-/* 平铺模式：显示标题栏、隐藏自身工具栏/发送栏（由窗口全局接管） */
+/* 平铺模式：显示标题栏（子窗口标题 + 关闭按钮），
+ * 同时保留工具按钮行（红框，由窗口全局挂载） */
 void
 terminal_tab_set_tiled_mode(TerminalTab *self, gboolean tiled)
 {
@@ -1563,8 +1564,10 @@ terminal_tab_set_tiled_mode(TerminalTab *self, gboolean tiled)
     TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
 
     priv->tiled_mode = tiled;
+    /* 标题栏：平铺时显示（子窗口标题 + 关闭按钮） */
     gtk_widget_set_visible(priv->title_bar, tiled);
-    if (priv->toolbar) gtk_widget_set_visible(priv->toolbar, !tiled);
+    /* 工具按钮行：始终显示（平铺/非平铺都保留） */
+    if (priv->toolbar) gtk_widget_set_visible(priv->toolbar, TRUE);
     if (priv->send_box) gtk_widget_set_visible(priv->send_box, !tiled);
     terminal_tab_update_title(self);
 }
