@@ -39,6 +39,8 @@ typedef struct {
     GtkWidget *send_entry;
     GtkWidget *send_hex_check;
     GtkWidget *send_btn;
+
+    GtkWidget *quick_bar;   /* 快速命令栏（窗口全局挂载） */
     
     /* 标题栏（平铺模式显示） */
     GtkWidget *title_bar;
@@ -618,6 +620,29 @@ terminal_tab_init(TerminalTab *self)
     GtkEventController *shortcut_controller = gtk_shortcut_controller_new();
     gtk_shortcut_controller_add_shortcut(GTK_SHORTCUT_CONTROLLER(shortcut_controller), shortcut);
     gtk_widget_add_controller(GTK_WIDGET(self), shortcut_controller);
+
+    /* 标题栏（平铺模式显示；置于顶部，先于终端内容追加） */
+    priv->title_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_widget_add_css_class(priv->title_bar, "terminal-title-bar");
+    gtk_widget_set_visible(priv->title_bar, FALSE);
+
+    priv->title_label = gtk_label_new(NULL);
+    gtk_label_set_xalign(GTK_LABEL(priv->title_label), 0.0);
+    gtk_widget_set_hexpand(priv->title_label, TRUE);
+    gtk_widget_add_css_class(priv->title_label, "terminal-title-name");
+    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_label);
+
+    priv->title_status_label = gtk_label_new(NULL);
+    gtk_widget_add_css_class(priv->title_status_label, "terminal-title-status");
+    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_status_label);
+
+    priv->title_close_btn = gtk_button_new_from_icon_name("window-close-symbolic");
+    gtk_widget_add_css_class(priv->title_close_btn, "flat");
+    gtk_widget_set_tooltip_text(priv->title_close_btn, _("Close terminal"));
+    g_signal_connect(priv->title_close_btn, "clicked", G_CALLBACK(on_title_close_clicked), self);
+    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_close_btn);
+
+    gtk_box_append(GTK_BOX(self), priv->title_bar);
     
     /* 显示堆栈 */
     priv->stack = gtk_stack_new();
@@ -721,32 +746,9 @@ terminal_tab_init(TerminalTab *self)
     
     priv->search_regex = NULL;
 
-    /* 快速命令栏 */
-    GtkWidget *quick_bar = quick_command_bar_new(self);
-    gtk_box_append(GTK_BOX(self), quick_bar);
-
-    /* 标题栏（平铺模式显示；普通模式隐藏，用全局工具栏代替） */
-    priv->title_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_widget_add_css_class(priv->title_bar, "terminal-title-bar");
-    gtk_widget_set_visible(priv->title_bar, FALSE);
-
-    priv->title_label = gtk_label_new(NULL);
-    gtk_label_set_xalign(GTK_LABEL(priv->title_label), 0.0);
-    gtk_widget_set_hexpand(priv->title_label, TRUE);
-    gtk_widget_add_css_class(priv->title_label, "terminal-title-name");
-    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_label);
-
-    priv->title_status_label = gtk_label_new(NULL);
-    gtk_widget_add_css_class(priv->title_status_label, "terminal-title-status");
-    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_status_label);
-
-    priv->title_close_btn = gtk_button_new_from_icon_name("window-close-symbolic");
-    gtk_widget_add_css_class(priv->title_close_btn, "flat");
-    gtk_widget_set_tooltip_text(priv->title_close_btn, _("Close terminal"));
-    g_signal_connect(priv->title_close_btn, "clicked", G_CALLBACK(on_title_close_clicked), self);
-    gtk_box_append(GTK_BOX(priv->title_bar), priv->title_close_btn);
-
-    gtk_box_append(GTK_BOX(self), priv->title_bar);
+    /* 快速命令栏（不挂到自身，由窗口全局容器挂载，作用于当前聚焦终端） */
+    priv->quick_bar = quick_command_bar_new(self);
+    g_object_ref_sink(priv->quick_bar);
     priv->tiled_mode = FALSE;
 
     /* 发送区 */
@@ -900,6 +902,13 @@ terminal_tab_dispose(GObject *object)
         }
         g_object_unref(priv->send_box);
         priv->send_box = NULL;
+    }
+    if (priv->quick_bar) {
+        if (gtk_widget_get_parent(priv->quick_bar)) {
+            gtk_widget_unparent(priv->quick_bar);
+        }
+        g_object_unref(priv->quick_bar);
+        priv->quick_bar = NULL;
     }
     
     if (priv->keyword_buffer) {
@@ -1535,6 +1544,15 @@ terminal_tab_get_send_box(TerminalTab *self)
     g_return_val_if_fail(TERMINAL_IS_TAB(self), NULL);
     TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
     return priv->send_box;
+}
+
+/* 快速命令栏访问（由窗口全局挂载） */
+GtkWidget *
+terminal_tab_get_quick_bar(TerminalTab *self)
+{
+    g_return_val_if_fail(TERMINAL_IS_TAB(self), NULL);
+    TerminalTabPrivate *priv = terminal_tab_get_instance_private(self);
+    return priv->quick_bar;
 }
 
 /* 平铺模式：显示标题栏、隐藏自身工具栏/发送栏（由窗口全局接管） */

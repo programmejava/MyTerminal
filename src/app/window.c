@@ -66,6 +66,7 @@ struct _MyTerminalWindow {
     GtkWidget *sftp_panel;     /* SFTP文件浏览器 */
     GtkWidget *global_toolbar_box;  /* 全局顶部工具栏容器 */
     GtkWidget *global_sendbox_box;  /* 全局底部发送栏容器 */
+    GtkWidget *global_quickbar_box; /* 全局快速命令栏容器 */
     GWeakRef controls_terminal_ref; /* 当前控制栏绑定的终端（弱引用） */
     gboolean controls_ref_init;     /* 弱引用是否已初始化 */
     
@@ -90,6 +91,7 @@ static int get_monitor_height_for_window(GtkWindow *window);
 static gboolean on_stats_timer(gpointer user_data);
 static void on_tab_selected_changed(GObject *view, GParamSpec *pspec, gpointer user_data);
 static void refresh_statusbar_for_current_tab(MyTerminalWindow *self);
+static void do_split_current(MyTerminalWindow *self, int rows, int cols);
 static void do_tile_terminals(MyTerminalWindow *self, int rows, int cols);
 static void do_untile(MyTerminalWindow *self);
 static TileContainer *get_current_tile_container(MyTerminalWindow *self);
@@ -589,26 +591,26 @@ send_file_activated(GSimpleAction *action G_GNUC_UNUSED,
     g_object_unref(chooser);
 }
 
-/* 动作回调 - 水平分屏 */
+/* 动作回调 - 水平分屏（分隔线水平 → 上下两个窗格） */
 static void
 split_horizontal_activated(GSimpleAction *action G_GNUC_UNUSED,
                            GVariant *parameter G_GNUC_UNUSED,
                            gpointer user_data)
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
-    /* 2 列平铺（左右） */
-    do_tile_terminals(self, 1, 2);
+    /* 2 行平铺（上下） */
+    do_split_current(self, 2, 1);
 }
 
-/* 动作回调 - 垂直分屏 */
+/* 动作回调 - 垂直分屏（分隔线垂直 → 左右两个窗格） */
 static void
 split_vertical_activated(GSimpleAction *action G_GNUC_UNUSED,
                          GVariant *parameter G_GNUC_UNUSED,
                          gpointer user_data)
 {
     MyTerminalWindow *self = MY_TERMINAL_WINDOW(user_data);
-    /* 2 行平铺（上下） */
-    do_tile_terminals(self, 2, 1);
+    /* 2 列平铺（左右） */
+    do_split_current(self, 1, 2);
 }
 
 /* 动作回调 - 取消分屏 */
@@ -880,6 +882,11 @@ my_terminal_window_init(MyTerminalWindow *self)
         "    padding: 2px 4px;"
         "    border-bottom: 1px solid alpha(@theme_fg_color, 0.08);"
         "}"
+        ".myterminal-mainbox .global-terminal-quickbar {"
+        "    min-height: 28px;"
+        "    padding: 2px 4px;"
+        "    border-top: 1px solid alpha(@theme_fg_color, 0.08);"
+        "}"
         ".myterminal-mainbox .global-terminal-sendbox {"
         "    min-height: 32px;"
         "    padding: 3px 4px;"
@@ -988,6 +995,12 @@ my_terminal_window_init(MyTerminalWindow *self)
     
     gtk_box_append(GTK_BOX(self->content_box), self->tab_manager);
     
+    /* 全局快速命令栏容器（显示当前聚焦终端的快速命令） */
+    self->global_quickbar_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_widget_add_css_class(self->global_quickbar_box, "global-terminal-quickbar");
+    gtk_widget_set_hexpand(self->global_quickbar_box, TRUE);
+    gtk_box_append(GTK_BOX(self->content_box), self->global_quickbar_box);
+    
     /* 全局底部发送栏容器（显示当前聚焦终端的发送栏） */
     self->global_sendbox_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
     gtk_widget_add_css_class(self->global_sendbox_box, "global-terminal-sendbox");
@@ -1011,6 +1024,7 @@ my_terminal_window_init(MyTerminalWindow *self)
     self->controls_ref_init = FALSE;
     gtk_widget_set_visible(self->global_toolbar_box, FALSE);
     gtk_widget_set_visible(self->global_sendbox_box, FALSE);
+    gtk_widget_set_visible(self->global_quickbar_box, FALSE);
 
     /* 状态栏字节计数定时器 (每 500ms 刷新一次) */
     self->stats_timer_id = g_timeout_add(500, on_stats_timer, self);
@@ -1152,6 +1166,7 @@ update_global_controls(MyTerminalWindow *self)
     if (old) {
         GtkWidget *old_tb = terminal_tab_get_toolbar(old);
         GtkWidget *old_sb = terminal_tab_get_send_box(old);
+        GtkWidget *old_qb = terminal_tab_get_quick_bar(old);
         if (old_tb && GTK_IS_WIDGET(old_tb) &&
             gtk_widget_get_parent(old_tb) == self->global_toolbar_box) {
             gtk_box_remove(GTK_BOX(self->global_toolbar_box), old_tb);
@@ -1160,6 +1175,10 @@ update_global_controls(MyTerminalWindow *self)
             gtk_widget_get_parent(old_sb) == self->global_sendbox_box) {
             gtk_box_remove(GTK_BOX(self->global_sendbox_box), old_sb);
         }
+        if (old_qb && GTK_IS_WIDGET(old_qb) &&
+            gtk_widget_get_parent(old_qb) == self->global_quickbar_box) {
+            gtk_box_remove(GTK_BOX(self->global_quickbar_box), old_qb);
+        }
         g_object_unref(old);
     }
 
@@ -1167,6 +1186,7 @@ update_global_controls(MyTerminalWindow *self)
     if (focus && GTK_IS_WIDGET(focus)) {
         GtkWidget *tb = terminal_tab_get_toolbar(focus);
         GtkWidget *sb = terminal_tab_get_send_box(focus);
+        GtkWidget *qb = terminal_tab_get_quick_bar(focus);
         if (tb && GTK_IS_WIDGET(tb) && gtk_widget_get_parent(tb) == NULL) {
             gtk_widget_set_visible(tb, TRUE);
             gtk_box_append(GTK_BOX(self->global_toolbar_box), tb);
@@ -1175,11 +1195,17 @@ update_global_controls(MyTerminalWindow *self)
             gtk_widget_set_visible(sb, TRUE);
             gtk_box_append(GTK_BOX(self->global_sendbox_box), sb);
         }
+        if (qb && GTK_IS_WIDGET(qb) && gtk_widget_get_parent(qb) == NULL) {
+            gtk_widget_set_visible(qb, TRUE);
+            gtk_box_append(GTK_BOX(self->global_quickbar_box), qb);
+        }
         gtk_widget_set_visible(self->global_toolbar_box, TRUE);
         gtk_widget_set_visible(self->global_sendbox_box, TRUE);
+        gtk_widget_set_visible(self->global_quickbar_box, TRUE);
     } else {
         gtk_widget_set_visible(self->global_toolbar_box, FALSE);
         gtk_widget_set_visible(self->global_sendbox_box, FALSE);
+        gtk_widget_set_visible(self->global_quickbar_box, FALSE);
     }
 
     /* 更新弱引用 */
@@ -1252,6 +1278,49 @@ tile_fill_destroy(TileFillData *fd)
         g_ptr_array_free(fd->contents, TRUE);
     }
     g_free(fd);
+}
+
+/* 分屏（Split）：只对当前 tab 操作。
+ * - 若当前已是平铺容器：调整预设行列（扩展对应方向的分割）
+ * - 否则：把当前终端包装进 R×C 网格（空余格子等待新连接填充）
+ * 与网格平铺（Grid）不同，Split 不收集其他 tab。 */
+static void
+do_split_current(MyTerminalWindow *self, int rows, int cols)
+{
+    if (!self || !self->tab_manager) return;
+
+    TabManager *tm = TAB_MANAGER(self->tab_manager);
+    GtkWidget *cur = tab_manager_get_current_page(tm);
+    if (!cur) return;
+
+    /* 如果当前已经是平铺容器，仅调整预设 */
+    if (MY_IS_TILE_CONTAINER(cur)) {
+        tile_container_set_preset(MY_TILE_CONTAINER(cur), rows, cols);
+        return;
+    }
+
+    /* 非终端内容（如欢迎页）不参与分屏 */
+    if (!TERMINAL_IS_TAB(cur)) return;
+
+    GtkWidget *tile = tile_container_new();
+    tile_container_set_preset(MY_TILE_CONTAINER(tile), rows, cols);
+    /* 先把当前终端从页取出并临时持有引用，再替换当前页为空 tile，
+     * 确保关闭旧页时终端不被销毁，且其他 tab 保留 */
+    g_object_ref(cur);
+    gtk_widget_unparent(cur);
+    tab_manager_replace_current_page(tm, tile, _("Tiled"));
+    gtk_widget_set_visible(tile, TRUE);
+    /* 格子聚焦变化时刷新全局控制栏 */
+    g_signal_connect(tile, TILE_CONTAINER_SIGNAL_FOCUSED_CHANGED,
+                     G_CALLBACK(on_tile_focused_changed), self);
+    tile_container_add_terminal(MY_TILE_CONTAINER(tile), cur);
+    g_object_unref(cur);
+    /* 平铺模式：显示标题栏 */
+    terminal_tab_set_tiled_mode(TERMINAL_TAB(cur), TRUE);
+    terminal_tab_update_title(TERMINAL_TAB(cur));
+    terminal_tab_set_title_close_callback(TERMINAL_TAB(cur),
+                                          on_tile_terminal_close, self);
+    update_global_controls(self);
 }
 
 /* 网格平铺：把当前所有 tab 的终端内容搬进当前 tab 的平铺容器，并关闭其他 tab */

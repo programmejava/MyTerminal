@@ -214,6 +214,29 @@ tab_manager_replace_current_content(TabManager *self, GtkWidget *content)
     }
 }
 
+/* 只替换当前页的内容（保留其他页）。content 应为无父 widget。
+ * AdwTabView 无法直接替换 child，故关闭当前页再在相同位置插入新页。 */
+void
+tab_manager_replace_current_page(TabManager *self, GtkWidget *content, const char *title)
+{
+    g_return_if_fail(self && self->tab_view && GTK_IS_WIDGET(content));
+
+    AdwTabPage *cur = adw_tab_view_get_selected_page(self->tab_view);
+    if (!cur) {
+        tab_manager_add_tab(self, content, title ? title : "Tab", TRUE);
+        return;
+    }
+
+    int pos = adw_tab_view_get_page_position(self->tab_view, cur);
+    adw_tab_view_close_page(self->tab_view, cur);
+
+    AdwTabPage *page = adw_tab_view_insert(self->tab_view, content, pos);
+    if (page) {
+        adw_tab_page_set_title(page, title ? title : "Tab");
+        adw_tab_view_set_selected_page(self->tab_view, page);
+    }
+}
+
 /* 关闭包含指定 child 的 tab，成功返回 TRUE */
 gboolean
 tab_manager_close_tab_with_child(TabManager *self, GtkWidget *child)

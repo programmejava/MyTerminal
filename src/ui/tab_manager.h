@@ -30,6 +30,9 @@ GPtrArray *tab_manager_get_all_contents(TabManager *self);
 void tab_manager_replace_current_content(TabManager *self, GtkWidget *content);
 gboolean tab_manager_close_tab_with_child(TabManager *self, GtkWidget *child);
 
+/* 只替换当前页的内容（保留其他页） */
+void tab_manager_replace_current_page(TabManager *self, GtkWidget *content, const char *title);
+
 /* 查找并切换到已存在的连接 */
 GtkWidget *tab_manager_find_tab_by_connection_id(TabManager *self, const char *conn_id);
 gboolean tab_manager_switch_to_tab(TabManager *self, GtkWidget *tab);

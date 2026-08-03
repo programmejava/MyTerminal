@@ -85,6 +85,9 @@ GtkWidget *terminal_tab_get_toolbar(TerminalTab *self);
 /* 发送栏访问 - 由窗口全局挂载 */
 GtkWidget *terminal_tab_get_send_box(TerminalTab *self);
 
+/* 快速命令栏访问 - 由窗口全局挂载 */
+GtkWidget *terminal_tab_get_quick_bar(TerminalTab *self);
+
 /* 平铺模式：TRUE 时显示标题栏、隐藏自身工具栏/发送栏（由窗口全局接管）；
  * FALSE 时恢复自带工具栏/发送栏。 */
 void terminal_tab_set_tiled_mode(TerminalTab *self, gboolean tiled);
