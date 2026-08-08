@@ -22,7 +22,7 @@ G_BEGIN_DECLS
 
 #define MY_TERMINAL_TYPE_WINDOW (my_terminal_window_get_type())
 
-G_DECLARE_FINAL_TYPE(MyTerminalWindow, my_terminal_window, MY_TERMINAL, WINDOW, AdwApplicationWindow)
+G_DECLARE_FINAL_TYPE(MyTerminalWindow, my_terminal_window, MY_TERMINAL, WINDOW, GtkApplicationWindow)
 
 MyTerminalWindow *my_terminal_window_new(MyTerminalApp *app);
 

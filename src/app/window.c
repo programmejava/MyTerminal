@@ -50,7 +50,7 @@ show_error_dialog(GtkWidget *parent, const char *heading, const char *body)
 }
 
 struct _MyTerminalWindow {
-    AdwApplicationWindow parent_instance;
+    GtkApplicationWindow parent_instance;
     
     /* UI组件 */
     GtkWidget *header_bar;
@@ -81,7 +81,7 @@ struct _MyTerminalWindow {
     GHashTable *known_serial_ports;
 };
 
-G_DEFINE_TYPE(MyTerminalWindow, my_terminal_window, ADW_TYPE_APPLICATION_WINDOW)
+G_DEFINE_TYPE(MyTerminalWindow, my_terminal_window, GTK_TYPE_APPLICATION_WINDOW)
 
 #define SERIAL_SCAN_INTERVAL_MS 2000
 
@@ -1001,7 +1001,7 @@ my_terminal_window_init(MyTerminalWindow *self)
     /* 设置窗口内容 - 使用 ToastOverlay 包裹以支持 Toast 通知 */
     self->toast_overlay = adw_toast_overlay_new();
     adw_toast_overlay_set_child(ADW_TOAST_OVERLAY(self->toast_overlay), self->main_box);
-    adw_application_window_set_content(ADW_APPLICATION_WINDOW(self), self->toast_overlay);
+    gtk_window_set_child(GTK_WINDOW(self), self->toast_overlay);
     
     /* 添加欢迎页面 */
     GtkWidget *welcome = welcome_page_new();
