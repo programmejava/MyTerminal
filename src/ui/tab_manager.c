@@ -60,7 +60,8 @@ tab_manager_init(TabManager *self)
     self->tab_bar = ADW_TAB_BAR(adw_tab_bar_new());
     gtk_widget_set_hexpand(GTK_WIDGET(self->tab_bar), TRUE);
     adw_tab_bar_set_autohide(self->tab_bar, FALSE);
-    adw_tab_bar_set_expand_tabs(self->tab_bar, FALSE);
+    /* 允许标签压缩到可用宽度内，避免多个标签把窗口最小宽度撑死 */
+    adw_tab_bar_set_expand_tabs(self->tab_bar, TRUE);
 
     GtkWidget *prev_btn = gtk_button_new_from_icon_name("go-previous-symbolic");
     gtk_widget_add_css_class(prev_btn, "flat");
